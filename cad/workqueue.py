@@ -2,7 +2,8 @@
 
 * Each call can have a primary officer (a user). It is set automatically from the officer signed on to the first
   unit dispatched, and dispatch / supervisors can change it; an officer can take a call themselves.
-* Case notes are the officer's own append-only notes on a call (separate from the dispatch narrative).
+* Case notes are notes on a call, separate from the dispatch narrative. Anyone can add one; only the person who
+  wrote a note can edit it, and the database keeps every earlier version (call_case_note_versions).
 * When a call with a primary officer is closed it appears in that officer's work queue (and, like every closed
   call, on the Inactive tab) until the officer marks the case notes complete.
 """
@@ -56,8 +57,11 @@ def enrich_call_detail(c, req, out):
     r = c.execute("SELECT id, full_name, badge FROM users WHERE id=?", (pid,)).fetchone() if pid else None
     out["primary_officer"] = {"id": r["id"], "name": officer_label(r)} if r else None
     out["case_notes"] = rows_to_list(c.execute(
-        "SELECT n.id, n.at, n.text, n.user_id, u.full_name, u.badge FROM call_case_notes n JOIN users u ON u.id=n.user_id"
-        " WHERE n.call_id=? ORDER BY n.at, n.id", (call["id"],)))
+        "SELECT n.id, n.at, n.text, n.edited_at, n.user_id, u.full_name, u.badge FROM call_case_notes n"
+        " JOIN users u ON u.id=n.user_id WHERE n.call_id=? ORDER BY n.at, n.id", (call["id"],)))
+    for n in out["case_notes"]:
+        n["versions"] = rows_to_list(c.execute(
+            "SELECT text, written_at, replaced_at FROM call_case_note_versions WHERE note_id=? ORDER BY id", (n["id"],)))
     if call.get("casework_done_by"):
         d = c.execute("SELECT full_name FROM users WHERE id=?", (call["casework_done_by"],)).fetchone()
         out["casework_done_name"] = d["full_name"] if d else None
@@ -95,7 +99,7 @@ def primary_officer(req, call_id):
 
 
 def add_case_note(req, call_id):
-    require(req, "report.write")
+    require(req, "view")  # anyone signed in
     text = s(req.body, "text", 20000, required=True)
     with req.app.db.tx() as c:
         call = get_call(c, req, call_id)
@@ -105,6 +109,27 @@ def add_case_note(req, call_id):
         req.app.db.audit(c, req.user, req.ip, "CASE_NOTE_ADD", "call", call_id, {"note_id": nid, "length": len(text)})
     req.app.archiver.poke()
     return {"ok": True, "id": nid}
+
+
+def edit_case_note(req, note_id):
+    """Only the note's author can change it - not a supervisor or admin. The previous text is kept."""
+    require(req, "view")
+    text = s(req.body, "text", 20000, required=True)
+    with req.app.db.tx() as c:
+        n = c.execute("SELECT n.* FROM call_case_notes n JOIN calls k ON k.id=n.call_id WHERE n.id=? AND k.agency_id=?",
+                      (note_id, req.app.agency_id)).fetchone()
+        if not n:
+            raise ApiError(404, "Case note not found.")
+        if n["user_id"] != req.user["id"]:
+            raise ApiError(403, "You can only edit your own case notes.")
+        if n["text"] == text:
+            return {"ok": True}
+        c.execute("UPDATE call_case_notes SET text=?, edited_at=? WHERE id=?", (text, now_iso(), note_id))
+        touch_call(c, n["call_id"])
+        req.app.db.audit(c, req.user, req.ip, "CASE_NOTE_EDIT", "call", n["call_id"],
+                         {"note_id": note_id, "length": len(text)})
+    req.app.archiver.poke()
+    return {"ok": True}
 
 
 def casework(req, call_id):
@@ -168,5 +193,6 @@ ROUTES.extend([
     _r("GET", r"/api/workqueue", work_queue),
     _r("POST", r"/api/calls/(\d+)/primary-officer", primary_officer),
     _r("POST", r"/api/calls/(\d+)/case-notes", add_case_note),
+    _r("PUT", r"/api/case-notes/(\d+)", edit_case_note),
     _r("POST", r"/api/calls/(\d+)/casework", casework),
 ])

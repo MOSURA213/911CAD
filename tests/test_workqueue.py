@@ -88,7 +88,7 @@ class WorkQueueTest(unittest.TestCase):
         self.hale.call("POST", f"/api/calls/{cid}/casework", {"done": True}, expect=400)
         self.hale.call("POST", f"/api/calls/{cid}/case-notes", {"text": "Spoke with resident.\nAll OK."})
         self.ruiz.call("POST", f"/api/calls/{cid}/casework", {"done": True}, expect=403)
-        self.disp.call("POST", f"/api/calls/{cid}/case-notes", {"text": "x"}, expect=403)  # dispatchers don't write case notes
+        self.disp.call("POST", f"/api/calls/{cid}/case-notes", {"text": "Caller called back, all quiet."})  # anyone can
         self.hale.call("POST", f"/api/calls/{cid}/casework", {"done": True})
         self.assertNotIn(cid, self.queue(self.hale))
         self.assertIn(cid, self.queue(self.hale, show="done"))
@@ -100,7 +100,7 @@ class WorkQueueTest(unittest.TestCase):
         self.assertIn(cid, self.queue(self.hale))
         with self.assertRaises(sqlite3.DatabaseError):
             with self.app.db.tx() as c:
-                c.execute("UPDATE call_case_notes SET text='changed' WHERE call_id=?", (cid,))
+                c.execute("DELETE FROM call_case_notes WHERE call_id=?", (cid,))
         # The I: drive copy includes the case notes.
         self.app.archiver.sweep()
         txt = [os.path.join(dp, n) for dp, _, fs in os.walk(self.app.archiver.dir) for n in fs if n.endswith(".txt")
@@ -110,6 +110,35 @@ class WorkQueueTest(unittest.TestCase):
         self.assertIn("PRIMARY OFFICER: Kim Hale", body)
         self.assertIn("Spoke with resident.", body)
         self.hale.call("POST", f"/api/units/{self.units['P1']['id']}/signoff", {})
+
+    def test_anyone_writes_notes_only_author_edits(self):
+        cid = self.new_call()
+        self.disp.call("POST", f"/api/calls/{cid}/case-notes", {"text": "Dispatch note"})
+        nid = self.ruiz.call("POST", f"/api/calls/{cid}/case-notes", {"text": "Ruiz first draft"})["id"]
+        # Nobody else can edit it - not another officer, a supervisor or the admin.
+        for cl in (self.hale, self.sgt, self.a, self.disp):
+            cl.call("PUT", f"/api/case-notes/{nid}", {"text": "changed by someone else"}, expect=403)
+        self.ruiz.call("PUT", f"/api/case-notes/{nid}", {"text": "Ruiz corrected"})
+        self.ruiz.call("PUT", f"/api/case-notes/{nid}", {"text": "Ruiz corrected again"})
+        notes = {n["id"]: n for n in self.disp.call("GET", f"/api/calls/{cid}")["case_notes"]}
+        n = notes[nid]
+        self.assertEqual(n["text"], "Ruiz corrected again")
+        self.assertTrue(n["edited_at"])
+        self.assertEqual([v["text"] for v in n["versions"]], ["Ruiz first draft", "Ruiz corrected"])
+        self.assertEqual(len(notes), 2)
+        self.ruiz.call("PUT", "/api/case-notes/999999", {"text": "x"}, expect=404)
+        # The history can't be bypassed or altered, even directly in the database.
+        with self.assertRaises(sqlite3.DatabaseError):
+            with self.app.db.tx() as c:
+                c.execute("UPDATE call_case_notes SET user_id=? WHERE id=?", (self.ids["hale"], nid))
+        with self.assertRaises(sqlite3.DatabaseError):
+            with self.app.db.tx() as c:
+                c.execute("DELETE FROM call_case_note_versions WHERE note_id=?", (nid,))
+        with self.app.db.tx() as c:
+            c.execute("UPDATE call_case_notes SET text='edited behind the app' WHERE id=?", (nid,))
+        versions = self.app.db.conn().execute("SELECT text FROM call_case_note_versions WHERE note_id=? ORDER BY id",
+                                              (nid,)).fetchall()
+        self.assertEqual(versions[-1][0], "Ruiz corrected again")
 
     def test_setting_primary_officer(self):
         cid = self.new_call()

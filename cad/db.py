@@ -141,15 +141,25 @@ CREATE TABLE IF NOT EXISTS call_narrative (
 );
 CREATE INDEX IF NOT EXISTS idx_narr_call ON call_narrative(call_id);
 
--- Officer case notes on a call (separate from the dispatch narrative). Append-only.
+-- Case notes on a call (separate from the dispatch narrative). Anyone can add one; only its author can edit it,
+-- and every earlier version is copied to call_case_note_versions by a trigger (which can't be bypassed).
 CREATE TABLE IF NOT EXISTS call_case_notes (
-    id      INTEGER PRIMARY KEY,
-    call_id INTEGER NOT NULL REFERENCES calls(id),
-    user_id INTEGER NOT NULL REFERENCES users(id),
-    at      TEXT NOT NULL,
-    text    TEXT NOT NULL
+    id        INTEGER PRIMARY KEY,
+    call_id   INTEGER NOT NULL REFERENCES calls(id),
+    user_id   INTEGER NOT NULL REFERENCES users(id),
+    at        TEXT NOT NULL,
+    text      TEXT NOT NULL,
+    edited_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_casenotes_call ON call_case_notes(call_id);
+CREATE TABLE IF NOT EXISTS call_case_note_versions (
+    id          INTEGER PRIMARY KEY,
+    note_id     INTEGER NOT NULL REFERENCES call_case_notes(id),
+    text        TEXT NOT NULL,
+    written_at  TEXT NOT NULL,
+    replaced_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cnv_note ON call_case_note_versions(note_id);
 
 CREATE TABLE IF NOT EXISTS call_units (
     id            INTEGER PRIMARY KEY,
@@ -553,10 +563,18 @@ CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit_log
 BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit_log
 BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
-CREATE TRIGGER IF NOT EXISTS case_notes_no_update BEFORE UPDATE ON call_case_notes
-BEGIN SELECT RAISE(ABORT, 'case notes are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS case_notes_fixed_fields BEFORE UPDATE OF id, call_id, user_id, at ON call_case_notes
+BEGIN SELECT RAISE(ABORT, 'a case note''s call, author and time cannot change'); END;
+CREATE TRIGGER IF NOT EXISTS case_notes_keep_versions AFTER UPDATE OF text ON call_case_notes
+WHEN OLD.text IS NOT NEW.text
+BEGIN INSERT INTO call_case_note_versions(note_id, text, written_at, replaced_at)
+      VALUES (OLD.id, OLD.text, COALESCE(OLD.edited_at, OLD.at), strftime('%Y-%m-%dT%H:%M:%SZ', 'now')); END;
 CREATE TRIGGER IF NOT EXISTS case_notes_no_delete BEFORE DELETE ON call_case_notes
-BEGIN SELECT RAISE(ABORT, 'case notes are append-only'); END;
+BEGIN SELECT RAISE(ABORT, 'case notes cannot be deleted'); END;
+CREATE TRIGGER IF NOT EXISTS case_note_versions_no_update BEFORE UPDATE ON call_case_note_versions
+BEGIN SELECT RAISE(ABORT, 'case note history is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS case_note_versions_no_delete BEFORE DELETE ON call_case_note_versions
+BEGIN SELECT RAISE(ABORT, 'case note history is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS calls_no_delete BEFORE DELETE ON calls
 BEGIN SELECT RAISE(ABORT, 'calls cannot be deleted'); END;
 """
@@ -640,6 +658,8 @@ class Database:
         add("calls", "casework_done_at", "TEXT")
         add("calls", "casework_done_by", "INTEGER")
         add("call_units", "officer_user_id", "INTEGER")
+        add("call_case_notes", "edited_at", "TEXT")
+        c.execute("DROP TRIGGER IF EXISTS case_notes_no_update")  # notes became editable by their author
         c.execute("CREATE INDEX IF NOT EXISTS idx_calls_primary ON calls(primary_officer_id, status)")
         # Fire / EMS support
         add("call_types", "discipline", "TEXT NOT NULL DEFAULT 'POLICE'")

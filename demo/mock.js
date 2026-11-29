@@ -396,7 +396,7 @@
       arrests: db.rpt.arrests.filter((a) => a.call_id === id).map((a) => { const p = rget("persons", a.rms_person_id); return { id: a.id, arrest_number: a.arrest_number, last_name: p.last_name, first_name: p.first_name }; }),
       alerts: db.alerts.filter((a) => a.call_id === id),
       primary_officer: c.primary_officer_id ? (() => { const u = db.users.find((x) => x.id === c.primary_officer_id); return { id: u.id, name: offLabel(u) }; })() : null,
-      case_notes: db.caseNotes.filter((n) => n.call_id === id).map((n) => { const u = db.users.find((x) => x.id === n.user_id); return { ...n, full_name: u.full_name, badge: u.badge }; }),
+      case_notes: db.caseNotes.filter((n) => n.call_id === id).map((n) => { const u = db.users.find((x) => x.id === n.user_id); return { ...n, versions: [...n.versions], full_name: u.full_name, badge: u.badge }; }),
       casework_done_name: c.casework_done_by ? db.users.find((x) => x.id === c.casework_done_by).full_name : null,
       prior_at_address: c.location_address ? db.calls.filter((x) => x.id !== id && (x.location_address || "").toLowerCase() === c.location_address.toLowerCase())
         .map(({ id: pid, call_number, received_at, call_type, disposition }) => ({ id: pid, call_number, received_at, call_type, disposition })) : [],
@@ -451,10 +451,23 @@
     bump(); audit("PRIMARY_OFFICER", "call", id); return { ok: true };
   });
   R("POST", "/api/calls/(\\d+)/case-notes", (b, q, id) => {
-    need("report.write"); const c = getCall(id); const text = clean(b.text);
+    need("view"); const c = getCall(id); const text = clean(b.text);
     if (!text) throw new E(400, "'text' is required.");
-    db.caseNotes.push({ id: nextId("cn"), call_id: id, user_id: session.id, at: iso(), text }); touch(c); bump();
+    db.caseNotes.push({ id: nextId("cn"), call_id: id, user_id: session.id, at: iso(), text, edited_at: null, versions: [] }); touch(c); bump();
     audit("CASE_NOTE_ADD", "call", id); return { ok: true };
+  });
+  R("PUT", "/api/case-notes/(\\d+)", (b, q, id) => {
+    need("view"); const n = db.caseNotes.find((x) => x.id === id); const text = clean(b.text);
+    if (!n) throw new E(404, "Case note not found.");
+    if (n.user_id !== session.id) throw new E(403, "You can only edit your own case notes.");
+    if (!text) throw new E(400, "'text' is required.");
+    if (text !== n.text) {
+      const now = iso();
+      n.versions.push({ text: n.text, written_at: n.edited_at || n.at, replaced_at: now });
+      Object.assign(n, { text, edited_at: now }); touch(getCall(n.call_id)); bump();
+      audit("CASE_NOTE_EDIT", "call", n.call_id, { note_id: id });
+    }
+    return { ok: true };
   });
   R("POST", "/api/calls/(\\d+)/casework", (b, q, id) => {
     const c = getCall(id); const done = !!b.done;

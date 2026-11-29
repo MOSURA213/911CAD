@@ -931,11 +931,33 @@ function caseNotesBlock(c, d) {
     status = h("div", { class: "muted" }, `When this call is closed it goes to ${mine ? "your" : po.name + "'s"} work queue for case notes.`);
   }
   const notes = d.case_notes || [];
-  const list = notes.length ? h("div", { class: "case-notes" }, notes.map((n) => h("div", { class: "case-note" },
-    h("div", { class: "muted mono" }, `${fmt(n.at)}  ${n.full_name}${n.badge ? " #" + n.badge : ""}`),
-    h("div", { class: "pre" }, n.text)))) : h("div", { class: "muted" }, "No case notes yet.");
+  const noteEl = (n) => {
+    const body = h("div", { class: "pre" }, n.text);
+    const versions = n.versions || [];
+    const hist = h("div", { class: "note-history", style: "display:none" }, versions.map((v) => h("div", {},
+      h("div", { class: "muted mono" }, `Version written ${fmt(v.written_at)}, replaced ${fmt(v.replaced_at)}`),
+      h("div", { class: "pre" }, v.text))));
+    const editBtn = n.user_id === S.me.user.id ? h("button", { class: "small no-print", onclick: () => {
+      const ta = h("textarea", { rows: 4, maxlength: 20000 });
+      ta.value = n.text;
+      const ed = h("div", {}, ta, h("div", { class: "row", style: "margin-top:4px" },
+        h("button", { class: "small primary", onclick: () => act(() => api("PUT", `/api/case-notes/${n.id}`, { text: ta.value }), "Case note updated") }, "Save"),
+        h("button", { class: "small", onclick: () => ed.replaceWith(body) }, "Cancel"),
+        h("span", { class: "muted" }, "The earlier version is kept in the note's history.")));
+      body.replaceWith(ed);
+      ta.focus();
+    } }, "Edit") : null;
+    return h("div", { class: "case-note" },
+      h("div", { class: "row" }, h("span", { class: "muted mono" }, `${fmt(n.at)}  ${n.full_name}${n.badge ? " #" + n.badge : ""}`),
+        n.edited_at ? h("span", { class: "muted" }, `· edited ${fmt(n.edited_at)}`) : null,
+        versions.length ? h("a", { href: "#", class: "no-print", onclick: (e) => { e.preventDefault(); hist.style.display = hist.style.display ? "" : "none"; } },
+          `history (${versions.length})`) : null,
+        h("span", { class: "grow" }), editBtn),
+      body, hist);
+  };
+  const list = notes.length ? h("div", { class: "case-notes" }, notes.map(noteEl)) : h("div", { class: "muted" }, "No case notes yet.");
   let form = null;
-  if (can("report.write")) {
+  if (can("view")) {
     const ta = h("textarea", { rows: 4, maxlength: 20000, placeholder: "Case note: what you did, who you spoke to, follow-up… (Ctrl+Enter to save)" });
     const save = () => {
       if (!ta.value.trim()) return;
@@ -944,7 +966,7 @@ function caseNotesBlock(c, d) {
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); save(); } });
     form = h("div", { class: "no-print", style: "margin-top:6px" }, ta,
       h("div", { class: "row", style: "margin-top:4px" }, h("button", { class: "primary", onclick: save }, "Add case note"),
-        h("span", { class: "muted" }, "Notes can't be edited later; add a new note to correct one.")));
+        h("span", { class: "muted" }, "You can edit only your own notes; earlier versions are kept.")));
   }
   return h("div", {}, h("h3", {}, "Primary officer & case notes"), poRow, status, list, form);
 }

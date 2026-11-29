@@ -60,7 +60,7 @@ def load_call(c, call_id):
         "persons": rows_to_list(c.execute("SELECT * FROM call_persons WHERE call_id=? ORDER BY id", (call_id,))),
         "vehicles": rows_to_list(c.execute("SELECT * FROM call_vehicles WHERE call_id=? ORDER BY id", (call_id,))),
         "case_notes": rows_to_list(c.execute(
-            "SELECT n.at, n.text, u.username, u.full_name, u.badge FROM call_case_notes n JOIN users u ON u.id=n.user_id"
+            "SELECT n.at, n.edited_at, n.text, u.username, u.full_name, u.badge FROM call_case_notes n JOIN users u ON u.id=n.user_id"
             " WHERE n.call_id=? ORDER BY n.at, n.id", (call_id,))),
     }
     po = c.execute("SELECT full_name, badge FROM users WHERE id=?", (call.get("primary_officer_id"),)).fetchone() \
@@ -158,7 +158,7 @@ def render_text(rec, agency):
         w("CASE NOTES")
         for n in rec["case_notes"]:
             who = n["full_name"] + (f" #{n['badge']}" if n["badge"] else "")
-            w(f"  {local(n['at'])}  {who}")
+            w(f"  {local(n['at'])}  {who}" + (f"  (edited {local(n['edited_at'])})" if n.get("edited_at") else ""))
             for line in n["text"].splitlines() or [""]:
                 w(f"      {line}")
     w("")

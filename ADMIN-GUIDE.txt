@@ -75,7 +75,10 @@ DAY ONE (about an hour)
      changed later. Disposal needs the method and the authority.
    - WORK QUEUE: when a call is closed it goes to its primary officer's
      Work queue tab (the red number on the tab). The officer writes case
-     notes on the call, then clicks "Mark case notes complete". Officers
+     notes on the call, then clicks "Mark case notes complete".
+     Anyone can add case notes to any call. Only the person who wrote a
+     note can edit it (not supervisors, not the admin); the earlier
+     versions are kept under "history" on the note. Notes can't be deleted. Officers
      must sign on to their unit (bar at the top) for this to happen
      automatically. Supervisors: Work queue > "All officers" shows what's
      outstanding for everyone.

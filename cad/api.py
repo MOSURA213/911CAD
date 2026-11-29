@@ -1139,6 +1139,7 @@ EXPORT_TABLES = {
     "rpt_custody": (None, "property"),
     "form_imports": (None, "call"),
     "call_case_notes": (None, "call"),
+    "call_case_note_versions": (None, "case_note"),
     "audit_log": (None, "at"),
 }
 
@@ -1162,6 +1163,10 @@ def build_export(app, date_from=None, date_to=None):
             sql, args = f"SELECT {sel} FROM calls WHERE {call_where} ORDER BY id", call_args
         elif filt == "call":
             sql = f"SELECT {sel} FROM {t} WHERE call_id IN (SELECT id FROM calls WHERE {call_where}) ORDER BY id"
+            args = call_args
+        elif filt == "case_note":
+            sql = (f"SELECT {sel} FROM {t} WHERE note_id IN (SELECT id FROM call_case_notes WHERE call_id IN"
+                   f" (SELECT id FROM calls WHERE {call_where})) ORDER BY id")
             args = call_args
         elif filt == "at":
             sql, args = f"SELECT {sel} FROM {t} WHERE 1=1", []
