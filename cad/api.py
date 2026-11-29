@@ -28,12 +28,12 @@ _BASE_DISPATCH = {"view", "call.create", "call.edit", "call.close", "narrative",
 _REPORTING = {"report.view", "report.write", "arrest.write", "property.write"}
 PERMS = {
     "admin": _BASE_DISPATCH | _REPORTING | {"call.reopen", "unit.manage", "export", "audit", "admin", "report.approve",
-                                            "nibrs"},
+                                            "nibrs", "import"},
     "supervisor": _BASE_DISPATCH | _REPORTING | {"call.reopen", "unit.manage", "export", "audit", "report.approve",
-                                                 "nibrs"},
+                                                 "nibrs", "import"},
     "dispatcher": set(_BASE_DISPATCH),
     "officer": {"view", "call.create", "narrative", "unit.status.own", "entity.edit", "rms.view", "rms.edit"} | _REPORTING,
-    "records": {"view", "export", "rms.view", "rms.edit", "nibrs"} | _REPORTING,
+    "records": {"view", "export", "rms.view", "rms.edit", "nibrs", "import"} | _REPORTING,
 }
 
 
@@ -515,6 +515,9 @@ def call_detail(req, call_id):
             " ORDER BY received_at DESC LIMIT 15", (req.app.agency_id, call_id, call["location_key"])))
     from . import rms
     rms.enrich_call_detail(c, req, out)
+    discs = {call.get("discipline") or "POLICE"} | {r[0] for r in c.execute(
+        "SELECT u.discipline FROM call_units cu JOIN units u ON u.id=cu.unit_id WHERE cu.call_id=?", (call_id,))}
+    out["callsheets"] = [k for k in ("FIRE", "EMS") if k in discs]
     with db.tx() as wc:
         db.audit(wc, req.user, req.ip, "CALL_VIEW", "call", call_id)
     return out
@@ -1121,6 +1124,7 @@ EXPORT_TABLES = {
     "rpt_charges": (None, "arrest"),
     "rpt_property": (None, None),
     "rpt_custody": (None, "property"),
+    "form_imports": (None, "call"),
     "audit_log": (None, "at"),
 }
 
@@ -1258,6 +1262,20 @@ def export_daily_pdf(req):
     return RawResponse(data, "application/pdf", f"daily-call-log-{day}.pdf")
 
 
+def call_sheet(req, call_id, kind):
+    """The department's Fire or EMS Call Sheet form, filled in from this call (to send to fire / the ambulance)."""
+    require(req, "view")
+    from . import callsheet
+    kind = kind.upper()
+    c = req.app.db.conn()
+    get_call(c, req, call_id)
+    rec = callsheet.load(c, call_id)
+    data = callsheet.render(rec, kind, callsheet.agency_for(req.app.config, kind))
+    with req.app.db.tx() as wc:
+        req.app.db.audit(wc, req.user, req.ip, "CALL_SHEET", "call", call_id, {"kind": kind})
+    return RawResponse(data, "application/pdf", callsheet.filename(rec, kind))
+
+
 def export_package(req):
     require(req, "export")
     date_from = parse_iso(req.query["from"]) if req.query.get("from") else None
@@ -1349,6 +1367,7 @@ ROUTES = [
     _r("POST", r"/api/calls/(\d+)/close", close_call),
     _r("POST", r"/api/calls/(\d+)/reopen", reopen_call),
     _r("POST", r"/api/calls/(\d+)/alert", send_alert),
+    _r("GET", r"/api/calls/(\d+)/callsheet/(fire|ems|FIRE|EMS)", call_sheet),
     _r("GET", r"/api/alerts/status", alerts_status),
     _r("POST", r"/api/calls/(\d+)/persons", lambda req, i: add_entity(req, i, "persons")),
     _r("POST", r"/api/calls/(\d+)/vehicles", lambda req, i: add_entity(req, i, "vehicles")),

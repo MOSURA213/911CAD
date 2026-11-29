@@ -306,6 +306,7 @@ function renderShell() {
   if (can("admin") || can("unit.manage")) views.push(["admin", "Admin"]);
   if (can("audit")) views.push(["audit", "Audit"]);
   if (can("export")) views.push(["export", "Export"]);
+  if (can("import") && !DEMO) views.push(["import", "Import"]);
   const nav = h("nav", {}, views.map(([v, t]) => h("button", { class: S.view === v ? "active" : "", onclick: () => setView(v) }, t)));
   const clock = h("span", { class: "clock", id: "clock" });
   const theme = store("cad-theme") || (DEMO ? null : "dark");
@@ -355,6 +356,7 @@ function renderView() {
   else if (S.view === "admin") main.replaceChildren(adminView());
   else if (S.view === "audit") main.replaceChildren(auditView());
   else if (S.view === "export") main.replaceChildren(exportView());
+  else if (S.view === "import") main.replaceChildren(importView());
 }
 
 // ---------------------------------------------------------------- officer bar
@@ -727,6 +729,12 @@ function renderDrawer() {
         ask(`Send a ${DISC_LABEL[disc]} page through Active911 for ${c.call_number}?`, { input: { label: "Extra information (optional, e.g. 'Second alarm')", optional: true }, okLabel: "Send page" })
           .then((v) => v !== null && act(() => api("POST", `/api/calls/${c.id}/alert`, { discipline: disc, note: v || undefined }), "Page queued")) },
       `Page ${DISC_LABEL[disc]}`))) : null) : null;
+  const sheets = DEMO ? [] : (d.callsheets || []);
+  const sheetBlock = sheets.length ? h("div", { class: "no-print" },
+    h("h3", {}, "Call sheets"),
+    h("div", { class: "row" }, sheets.map((k) => h("a", { class: "button small", href: `/api/calls/${c.id}/callsheet/${k.toLowerCase()}`, download: "" },
+      `${DISC_LABEL[k]} call sheet (PDF)`)),
+      h("span", { class: "muted" }, closed ? "Filled in from this call, ready to send." : "Fills in what's recorded so far; download again after closing."))) : null;
   const prior = d.prior_at_address.length ? h("div", {}, h("h3", {}, `Prior calls at this address (${d.prior_at_address.length})`),
     h("table", {}, h("tbody", {}, d.prior_at_address.map((p) => h("tr", { class: "click", onclick: () => openCall(p.id) },
       h("td", { class: "mono" }, p.call_number), h("td", { class: "mono" }, fmtShort(p.received_at)), h("td", {}, p.call_type), h("td", {}, p.disposition || "open")))))) : null;
@@ -754,6 +762,7 @@ function renderDrawer() {
     h("h3", {}, "Units"), unitsBlock,
     h("h3", {}, "Call details"), df, placeBlock,
     alertBlock,
+    sheetBlock,
     callReportsBlock(c, d),
     h("h3", {}, "Persons"), personsBlock,
     h("h3", {}, "Vehicles"), vehiclesBlock,
@@ -996,6 +1005,94 @@ function auditView() {
 }
 
 // ---------------------------------------------------------------- export
+// ---------------------------------------------------------------- import interim paper forms
+function fileBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",", 2)[1] || "");
+    r.onerror = () => reject(new Error(`Couldn't read ${file.name}.`));
+    r.readAsDataURL(file);
+  });
+}
+function importView() {
+  const list = h("div", {});
+  const hist = h("div", {}, h("span", { class: "muted" }, "Loading…"));
+  const pending = [];
+  const importAll = h("button", { class: "primary", disabled: true, onclick: async () => {
+    importAll.disabled = true;
+    for (const p of pending.filter((x) => x.ready && !x.done)) await p.commit();
+    loadHistory();
+  } }, "Import all ready files");
+  const updateImportBtn = () => { importAll.disabled = !pending.some((x) => x.ready && !x.done); };
+  const input = h("input", { type: "file", accept: "application/pdf,.pdf", multiple: true, style: "width:auto", onchange: async () => {
+    for (const file of [...input.files]) {
+      const card = h("div", { class: "sub" }, h("strong", {}, file.name), h("span", { class: "muted" }, "  checking…"));
+      list.prepend(card);
+      const item = { ready: false, done: false };
+      pending.push(item);
+      let data;
+      try {
+        if (file.size > 20000000) throw new Error("That file is too large.");
+        data = await fileBase64(file);
+        const r = await api("POST", "/api/import/forms", { filename: file.name, data, commit: false });
+        const p = r.preview;
+        const status = h("span", {});
+        item.commit = async () => {
+          try {
+            const c = await api("POST", "/api/import/forms", { filename: file.name, data, commit: true });
+            item.done = true;
+            status.replaceChildren(h("strong", {}, "✓ Imported as call "),
+              h("a", { href: "#", onclick: (e) => { e.preventDefault(); openCall(c.call_id); } }, c.call_number),
+              c.arrests && c.arrests.length ? ` (arrest ${c.arrests.join(", ")})` : "");
+          } catch (e) { status.replaceChildren(h("span", { class: "error" }, e.message)); }
+          updateImportBtn();
+        };
+        item.ready = true;
+        const btn = h("button", { class: "small primary", onclick: () => { btn.remove(); item.commit().then(loadHistory); } }, "Import this file");
+        status.replaceChildren(btn);
+        const t = (iso) => iso ? fmt(iso) : "—";
+        card.replaceChildren(
+          h("div", { class: "row" }, h("strong", {}, file.name), h("span", { class: "badge" }, p.form), h("span", { class: "grow" }), status),
+          h("table", {}, h("tbody", {},
+            h("tr", {}, h("td", { class: "muted" }, "Call type"), h("td", {}, `${p.call_type}${p.type_text ? ` (form said: ${p.type_text})` : ""}`)),
+            h("tr", {}, h("td", { class: "muted" }, "Received"), h("td", {}, t(p.received_at))),
+            h("tr", {}, h("td", { class: "muted" }, "Location"), h("td", {}, p.location || "—")),
+            p.case_number ? h("tr", {}, h("td", { class: "muted" }, "Case #"), h("td", { class: "mono" }, p.case_number)) : null,
+            h("tr", {}, h("td", { class: "muted" }, "Units"), h("td", {}, p.units.length ? p.units.map((u) =>
+              `${u.code}${u.officer ? ` (${u.officer})` : ""}${u.exists ? "" : " — new, added as inactive"}`).join("; ") : "—")),
+            p.persons.length ? h("tr", {}, h("td", { class: "muted" }, "People"), h("td", {}, p.persons.map((x) => `${x.name} (${x.role.toLowerCase()})`).join("; "))) : null,
+            p.vehicles.length ? h("tr", {}, h("td", { class: "muted" }, "Vehicles"), h("td", {}, p.vehicles.map((x) => [x.plate, x.state, x.desc].filter(Boolean).join(" ")).join("; "))) : null,
+            p.arrests.length ? h("tr", {}, h("td", { class: "muted" }, "Arrests"), h("td", {}, p.arrests.map((x) => `${x.name}${x.offense ? ` — ${x.offense}` : ""}`).join("; "))) : null,
+            h("tr", {}, h("td", { class: "muted" }, "Closed"), h("td", {}, `${t(p.closed_at)} — ${p.disposition}`)),
+            h("tr", {}, h("td", { class: "muted" }, "Notes"), h("td", {}, `${p.notes} timeline entr${p.notes === 1 ? "y" : "ies"}; all ${p.fields} form boxes are kept word-for-word in the call narrative`)))),
+          h("div", { class: "error" }, p.warnings.map((w) => h("div", {}, "⚠ " + w))));
+      } catch (e) {
+        card.replaceChildren(h("strong", {}, file.name), " ", h("span", { class: "error" }, e.message));
+      }
+      updateImportBtn();
+    }
+    input.value = "";
+  } });
+  function loadHistory() {
+    api("GET", "/api/import/history").then((r) => {
+      hist.replaceChildren(r.imports.length ? h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Imported"), h("th", {}, "File"), h("th", {}, "Form"), h("th", {}, "Call"), h("th", {}, "By"))),
+        h("tbody", {}, r.imports.map((x) => h("tr", { class: "click", onclick: () => openCall(x.call_id) },
+          h("td", { class: "mono" }, fmt(x.imported_at)), h("td", {}, x.filename), h("td", {}, x.form), h("td", { class: "mono" }, x.call_number), h("td", {}, x.username || ""))))) :
+        h("div", { class: "muted" }, "Nothing imported yet."));
+    }).catch((e) => hist.replaceChildren(h("span", { class: "error" }, e.message)));
+  }
+  loadHistory();
+  return h("div", { class: "view" },
+    h("h2", {}, "Import interim call sheets"),
+    h("p", { class: "muted" }, "Choose the filled-in PDF call sheets used while Valcour was down (MPD Call Sheet, Traffic Stop, Fire, EMS). " +
+      "Each one is checked first and shown below; nothing is saved until you click Import. Each sheet becomes a closed call with its " +
+      "times, units, people, vehicles and arrests, and a copy of every box on the form goes into the call's narrative. " +
+      "The same file can't be imported twice."),
+    h("div", { class: "row" }, input, importAll),
+    list,
+    h("h3", {}, "Already imported"), hist);
+}
+
 function exportView() {
   const f = h("form", {
     onsubmit: (e) => {

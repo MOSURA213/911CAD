@@ -32,6 +32,14 @@ Each export is itself recorded in the audit log.
 
 The Export tab has a separate **NIBRS crime data** download: approved reports with Group A offenses, plus Group B arrests, in FBI NIBRS codes, with offense, property, victim, offender and arrestee segments. Give it to the state's incident-based reporting program or to the RMS vendor that submits for you. It is structured data, not a certified submission file, so confirm the format with the state program first.
 
+## Calls from the interim paper / PDF call sheets
+
+Calls recorded on the fillable interim forms (MPD Call Sheet, MPD Traffic Stop, Fire and EMS Call Sheets) can be
+brought into CapitalCAD with the **Import** tab or `manage.py import-forms`, so they're part of the same export.
+Each imported call is CLOSED, carries the disposition from the form (or `IMPORTED` when the form has none), and has a
+narrative entry headed "Imported from …" holding every box of the original form verbatim. The `form_imports` table
+records each file's SHA-256, name and the call it became. Keep the original PDFs as well: they're the source record.
+
 ## Recommended migration process
 
 1. **Freeze**: pick a cutover time. Close or clear all open calls in CapitalCAD, or note which ones carry over.

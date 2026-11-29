@@ -12,7 +12,7 @@ from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import api, auth, reports, rms, seed  # noqa: F401  (rms and reports register their routes)
+from . import api, auth, formimport, reports, rms, seed  # noqa: F401  (these register their routes)
 from .alerts import Alerter
 from .archive import Archiver, AuditMirror
 from .config import Config
@@ -242,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
         body = {}
         if method in ("POST", "PUT", "DELETE"):
             length = int(self.headers.get("Content-Length") or 0)
-            if length > MAX_BODY:
+            if length > (30_000_000 if url.path.startswith("/api/import/") else MAX_BODY):
                 return self._json(413, {"error": "Request too large"})
             raw = self.rfile.read(length) if length else b""
             if raw:
@@ -282,7 +282,7 @@ class Handler(BaseHTTPRequestHandler):
                                             "code": "SETUP"})
                 req.session, req.user = sess, user
             try:
-                args = [int(g) for g in m.groups()]
+                args = [int(g) if g.isdigit() else g for g in m.groups()]
                 result = fn(req, *args)
             except api.ApiError as e:
                 if e.status == 403 and req.user:

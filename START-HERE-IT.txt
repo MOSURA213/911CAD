@@ -112,6 +112,10 @@ INSTALLATION
      py manage.py set-next-number call NNNN     (NNNN = Valcour's last + 1)
      py manage.py create-admin <username>       (the department's admin)
 
+   Fire/EMS call sheets: set the names printed in the "Agency" box:
+     [callsheets]  fire_agency = Montpelier Fire Department
+                   ems_agency  = Montpelier Ambulance
+
    Active911 (if used): fill in the [active911] section of config.ini
    (docs\ACTIVE911.md), put the mail password in data\smtp-password.txt,
    e-mail support@active911.com that this CAD sends the "Cadpage" format,
@@ -185,6 +189,9 @@ Full data export    py manage.py export -o export.zip   (contains CJI - encrypte
 Update the program  Stop the task, run "py manage.py backup", replace the cad\
                     and static\ folders, start the task. config.ini and data\
                     are kept.
+Import old sheets   py manage.py import-forms \\server\share\CallSheets --user NAME
+                    (checks only; add --commit to import. Already-imported
+                    files are skipped.)
 Self-test           py -m unittest discover -s tests   (from this folder; all should pass)
 
 

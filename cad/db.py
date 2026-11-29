@@ -470,6 +470,19 @@ BEGIN SELECT RAISE(ABORT, 'reports cannot be deleted'); END;
 CREATE TRIGGER IF NOT EXISTS arrests_no_delete BEFORE DELETE ON rpt_arrests
 BEGIN SELECT RAISE(ABORT, 'arrests cannot be deleted'); END;
 
+-- Call sheets imported from fillable PDFs (fingerprints stop the same file being imported twice).
+CREATE TABLE IF NOT EXISTS form_imports (
+    id          INTEGER PRIMARY KEY,
+    agency_id   INTEGER NOT NULL REFERENCES agencies(id),
+    sha256      TEXT NOT NULL,
+    filename    TEXT,
+    form        TEXT,
+    call_id     INTEGER REFERENCES calls(id),
+    imported_at TEXT NOT NULL,
+    user_id     INTEGER REFERENCES users(id),
+    UNIQUE (agency_id, sha256)
+);
+
 -- Outbox for Active911 (and similar) alert emails; sent by a background worker with retries.
 CREATE TABLE IF NOT EXISTS alerts (
     id          INTEGER PRIMARY KEY,

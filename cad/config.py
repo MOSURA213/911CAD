@@ -40,6 +40,13 @@ DEFAULTS = {
         # Also write a PDF per call and a daily PDF call log.
         "pdf": "true",
     },
+    "callsheets": {
+        # Name printed in the "Agency" box of the Fire / EMS call sheets, e.g. "Montpelier Fire Department".
+        "fire_agency": "",
+        "ems_agency": "",
+        # When a Fire or EMS call is closed, also save the filled call sheet next to the call in the archive folder.
+        "archive": "true",
+    },
     "active911": {
         "enabled": "false",
         # Active911 alert e-mail address(es) per discipline (Agency tab in Active911). Comma-separate several.

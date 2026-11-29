@@ -194,6 +194,7 @@ class Archiver:
         self.dir = directory
         self.interval = interval_seconds
         self.pdf = app.config.getbool("archive", "pdf")
+        self.sheets = app.config.getbool("callsheets", "archive")
         self.status = {"enabled": bool(directory), "dir": directory, "last_ok": None, "last_error": None,
                        "pending": None, "written_total": 0}
         self._wake = threading.Event()
@@ -245,6 +246,8 @@ class Archiver:
             if self.pdf:
                 atomic_write(base + ".pdf", text_pdf(text.split("\r\n"), f"{agency} - Call {rec['call_number']}"))
             atomic_write(base + ".json", json.dumps(rec, indent=1, default=str))
+            if self.sheets and rec["status"] == "CLOSED":
+                self.write_sheets(c, rec["id"], base)
             days.add(local(rec["received_at"], "%Y-%m-%d"))
             with db.write_lock:  # not via tx(): archive bookkeeping must not trigger board refreshes
                 c.execute("INSERT INTO archive_state(call_id, version, archived_at) VALUES (?,?,?)"
@@ -256,6 +259,18 @@ class Archiver:
         self.status.update(last_ok=now_iso(), last_error=None, pending=0)
         self.status["written_total"] += written
         return written
+
+    def write_sheets(self, c, call_id, base):
+        """Filled Fire / EMS call sheets for a closed call: <call>-Fire-Call-Sheet.pdf / -EMS-Call-Sheet.pdf."""
+        from . import callsheet
+        rec = callsheet.load(c, call_id)
+        for kind in callsheet.kinds_for(rec):
+            try:
+                data = callsheet.render(rec, kind, callsheet.agency_for(self.app.config, kind))
+            except Exception as e:  # noqa: BLE001 - a sheet problem must never stop the archive
+                log.warning("Call sheet %s for %s failed: %s", kind, rec["call_number"], e)
+                continue
+            atomic_write(os.path.join(os.path.dirname(base), callsheet.filename(rec, kind)), data)
 
     def write_daily(self, c, day):
         rows = daily_rows(c, self.app.agency_id, day)

@@ -77,14 +77,32 @@ DAY ONE (about an hour)
      Confirm with the state's incident-based reporting program how they
      want to receive it before the first submission.
 
-7. PRACTICE CALL. Create a call, dispatch a unit, add a note, then close it
+7. IMPORT THE INTERIM PAPER CALL SHEETS (Import tab)
+   If you've been using the fillable MPD Call Sheet, Traffic Stop, Fire or
+   EMS Call Sheet PDFs while Valcour was down, bring them in:
+   Import tab > Choose Files > pick the filled-in PDFs (several at once is
+   fine). Each one is checked and shown first; nothing is saved until you
+   click "Import this file" or "Import all ready files".
+   - Each sheet becomes a CLOSED call with its own date and times, units,
+     people, vehicles, case number and arrests. Every box on the original
+     form is also copied word-for-word into the call's narrative.
+   - It gets a new CapitalCAD call number; the form's case number is kept.
+   - A unit or officer CapitalCAD doesn't know is added as an inactive unit
+     (the preview says so) - add your real units first (step 2).
+   - Read the red ⚠ notes in the preview: they say what couldn't be
+     matched (for example an unknown call type becomes OTHER).
+   - The same file can't be imported twice, so it's safe to re-run a
+     folder. Lots of files: IT can import a whole folder at once with
+     "py manage.py import-forms FOLDER --user yourname --commit".
+
+8. PRACTICE CALL. Create a call, dispatch a unit, add a note, then close it
    with disposition CANCELLED and the note "TEST - training".
    Calls can never be deleted, so always mark test calls clearly.
    Then check:
      - Export tab: the I: drive archive shows no errors
      - the call's PDF appears in the I: drive folder within a minute
 
-8. BRIEF DISPATCHERS (5 minutes)
+9. BRIEF DISPATCHERS (5 minutes)
      - F2 = new call. Open a call, then use the unit buttons
        (DISP / ENR / ONS / TRN / AVL) on the unit cards.
        Ambulances also have HOSP (at hospital); fire and EMS units have
@@ -96,6 +114,12 @@ DAY ONE (about an hour)
        "Page EMS" on the call for a second alarm or new information.
        The call shows "Active911 alert sent". If it says FAILED, page the
        crews another way (radio/tones) - the CAD keeps retrying.
+     - CALL SHEETS FOR FIRE / EMS: when a Fire or EMS call is done, open it
+       and click "Fire call sheet (PDF)" or "EMS call sheet (PDF)" under
+       Call sheets. It fills in the department's own call sheet from the
+       call; send that PDF to the fire department / ambulance service the
+       way you do now. A copy is also saved in the I: drive folder next to
+       the call when it's closed.
      - Ctrl+Enter saves a narrative entry.
      - Sign out at end of shift. Never share accounts.
      - Report any "failed sign-in attempts" notice you didn't cause.

@@ -286,6 +286,8 @@ def build(out):
                  ["Show only one department", "Use the <b>All / Police / Fire / EMS</b> buttons above the call list."],
                  ["Close a call", "Pick a disposition at the bottom of the call and click <b>Close call</b>. Units "
                                   "still on it are cleared automatically."],
+                 ["Fire / EMS call sheet", "On the finished call click <b>Fire call sheet (PDF)</b> or <b>EMS call "
+                                           "sheet (PDF)</b>: their usual sheet, already filled in."],
                  ["Find an old call", "Click <b>Search</b> and look up by name, plate, address, unit or date."],
                  ["Look up a person, place or vehicle", "Click <b>Records</b>. On a call, click <b>Link</b> next to a "
                                                         "person or vehicle to connect it to their record or create one."],

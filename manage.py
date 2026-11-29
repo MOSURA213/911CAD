@@ -343,6 +343,48 @@ def setup_server(config_path, networks=None):
     return 0
 
 
+def import_forms(app, args):
+    from types import SimpleNamespace
+
+    from cad.api import ApiError
+    from cad.archive import local
+    from cad.formimport import _Rollback, import_file
+    u = app.db.conn().execute("SELECT * FROM users WHERE username=? AND active=1", (args.user,)).fetchone()
+    if not u:
+        print(f"No active user named {args.user}.")
+        return 1
+    req = SimpleNamespace(app=app, user=dict(u), ip="cli", body={}, query={})
+    files = []
+    for p in args.paths:
+        if os.path.isdir(p):
+            files += sorted(os.path.join(p, n) for n in os.listdir(p) if n.lower().endswith(".pdf"))
+        else:
+            files.append(p)
+    done = failed = 0
+    for path in files:
+        name = os.path.basename(path)
+        try:
+            with open(path, "rb") as f:
+                r = import_file(req, f.read(), name, args.commit)
+        except _Rollback as rb:  # a check-only run ends by rolling its transaction back
+            r = rb.out
+        except (ApiError, OSError) as e:
+            print(f"SKIP  {name}: {getattr(e, 'message', e)}")
+            failed += 1
+            continue
+        p = r["preview"]
+        what = f"{p['form']}: {p['call_type']} at {p.get('location') or '?'}, {local(p['received_at'], '%Y-%m-%d %H:%M')}"
+        print(f"{'OK   ' if args.commit else 'CHECK'} {name}: {what}" + (f" -> call {r['call_number']}" if args.commit else ""))
+        for w in p["warnings"]:
+            print(f"        note: {w}")
+        done += 1
+    print(f"\n{done} file(s) {'imported' if args.commit else 'checked'}, {failed} skipped."
+          + ("" if args.commit else "  Nothing was saved. Add --commit to import."))
+    if args.commit and done and app.archiver.dir:
+        app.archiver.sweep()  # copy the new calls to the archive folder now
+    return 0 if not failed else 1
+
+
 def main():
     ap = argparse.ArgumentParser(description="CapitalCAD management")
     ap.add_argument("--config", default=os.path.join(HERE, "config.ini"))
@@ -374,6 +416,10 @@ def main():
     p.add_argument("discipline", choices=["fire", "ems", "police"])
     sub.add_parser("check", help="verify configuration, certificate, folders, accounts and audit log")
     sub.add_parser("make-cert")
+    p = sub.add_parser("import-forms", help="import filled-in interim call sheet PDFs (MPD, traffic stop, Fire, EMS)")
+    p.add_argument("paths", nargs="+", help="PDF files, or folders of PDFs")
+    p.add_argument("--user", required=True, help="CapitalCAD username to record as the importer")
+    p.add_argument("--commit", action="store_true", help="actually import (without it, only shows what would happen)")
     args = ap.parse_args()
 
     if args.cmd == "setup":
@@ -399,6 +445,8 @@ def main():
     app = App(cfg)
     db = app.db
 
+    if args.cmd == "import-forms":
+        return import_forms(app, args)
     if args.cmd == "create-admin":
         if db.conn().execute("SELECT 1 FROM users WHERE username=?", (args.username,)).fetchone():
             print("User already exists.")
