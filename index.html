@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Interim CAD Demo</title>
+<title>CapitalCAD Demo</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="robots" content="noindex, nofollow">
 <style>
@@ -193,7 +193,7 @@ header.top, .officerbar, .view {
 <div id="app"><div class="loading">Loading…</div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
-/* Browser-only stand-in for the Interim CAD server, used by the public demo page.
+/* Browser-only stand-in for the CapitalCAD server, used by the public demo page.
    Fictional agency and data only. Everything lives in memory and resets on reload. */
 "use strict";
 (function () {
@@ -679,7 +679,7 @@ header.top, .officerbar, .view {
 
 </script>
 <script>
-/* Interim CAD - browser client. No external dependencies. All text is inserted via textContent (no innerHTML). */
+/* CapitalCAD - browser client. No external dependencies. All text is inserted via textContent (no innerHTML). */
 "use strict";
 
 const S = {
@@ -858,7 +858,7 @@ function renderLogin(message) {
     h("button", { class: "primary", type: "submit" }, "Sign in"),
     err);
   app.replaceChildren(h("div", { class: "login" },
-    h("h1", {}, "Interim CAD"),
+    h("h1", {}, "CapitalCAD"),
     h("div", { class: "muted" }, "Authorized users only"),
     form,
     DEMO && DEMO.loginHint ? h("div", { class: "sub" }, DEMO.loginHint.map((line) => h("div", {}, line))) : null,
@@ -991,7 +991,8 @@ function renderShell() {
   const theme = store("cad-theme") || (DEMO ? null : "dark");
   if (theme) document.documentElement.dataset.theme = theme;
   const header = h("header", { class: "top" },
-    h("span", { class: "brand" }, S.me.agency.name, " CAD"),
+    h("span", { class: "brand" }, "CapitalCAD"),
+    h("span", { class: "muted hide-sm" }, S.me.agency.name),
     can("call.create") ? h("button", { class: "primary", onclick: newCallModal, title: "F2" }, "+ New Call (F2)") : null,
     nav,
     h("span", { class: "grow" }),

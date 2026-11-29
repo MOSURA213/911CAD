@@ -1,4 +1,4 @@
-# Interim CAD - practice demo
+# CapitalCAD - practice demo
 
 This branch only hosts the public practice page (GitHub Pages).
 It uses a fictional agency and made-up calls, runs entirely in the browser,
