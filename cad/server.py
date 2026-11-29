@@ -98,6 +98,8 @@ class App:
             return False
         if addr.version == 6 and addr.ipv4_mapped:
             addr = addr.ipv4_mapped
+        if addr.is_loopback:  # the server's own screen
+            return True
         return any(addr in n for n in self.allowed_networks)
 
     def session_user(self, token, background):

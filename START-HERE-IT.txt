@@ -72,7 +72,10 @@ INSTALLATION
 1. Copy this folder to the server (any location; the installer copies it to
    C:\CapitalCAD).
 
-2. Open PowerShell AS ADMINISTRATOR in this folder and run (use your ranges):
+2. EASIEST: double-click INSTALL-ON-SERVER.bat and answer the questions (it
+   does steps 2-6 below, creates or imports the certificate, the admin account
+   and the call numbering, runs the checks and starts CapitalCAD).
+   Or, by hand: open PowerShell AS ADMINISTRATOR in this folder and run (use your ranges):
 
      Set-ExecutionPolicy -Scope Process Bypass
      .\scripts\install-server.ps1 -AllowedSubnets 10.20.30.0/24,10.20.31.0/24,172.16.50.0/24

@@ -41,6 +41,8 @@ bullet = ParagraphStyle("bullet", parent=body, leftIndent=16, bulletIndent=4, sp
 check = ParagraphStyle("check", parent=body, leftIndent=20, bulletIndent=2, spaceAfter=4, bulletFontName="Sans")
 
 DEMO_URL = "https://mosurabeats.github.io/911CAD/"
+COVER_LINE = "Start here  ·  a plain-language guide for the department"
+HEADER_TITLE = "Start here"
 
 
 def P(t, s=body):
@@ -153,7 +155,7 @@ def on_page(c, doc):
         c.setFont("Sans-Bold", 30)
         c.drawString(0.8 * inch, h - 0.82 * inch, "CapitalCAD")
         c.setFont("Sans", 13)
-        c.drawString(0.8 * inch, h - 1.17 * inch, "Start here  ·  a plain-language guide for the department")
+        c.drawString(0.8 * inch, h - 1.17 * inch, COVER_LINE)
         c.setFillColor(colors.HexColor("#9fb6dc"))
         c.setFont("Sans", 9)
         c.drawRightString(w - 0.8 * inch, h - 1.17 * inch, "Police  ·  Fire  ·  EMS")
@@ -163,7 +165,7 @@ def on_page(c, doc):
         c.drawString(0.8 * inch, h - 0.5 * inch, "CapitalCAD")
         c.setFillColor(MUTED)
         c.setFont("Sans", 9)
-        c.drawString(0.8 * inch + 62, h - 0.5 * inch, "Start here")
+        c.drawString(0.8 * inch + 62, h - 0.5 * inch, HEADER_TITLE)
         c.setStrokeColor(LINE)
         c.line(0.8 * inch, h - 0.58 * inch, w - 0.8 * inch, h - 0.58 * inch)
     c.setFillColor(MUTED)

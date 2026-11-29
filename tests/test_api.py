@@ -407,6 +407,10 @@ class CadTest(unittest.TestCase):
         self.assertTrue(app.ip_allowed("::ffff:10.20.30.5"))
         self.assertFalse(app.ip_allowed("10.20.31.1"))
         self.assertFalse(app.ip_allowed("8.8.8.8"))
+        app2 = App(Config(None, {"storage": {"db_path": os.path.join(self.tmp.name, "y2.sqlite3")},
+                                 "server": {"allowed_networks": "10.20.30.0/24"}}))
+        self.assertTrue(app2.ip_allowed("127.0.0.1"))  # the server's own screen always works
+        self.assertFalse(app2.ip_allowed("10.20.31.1"))
 
     def test_pdf_long_record_paginates(self):
         from cad.pdf import text_pdf

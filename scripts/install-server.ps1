@@ -10,7 +10,8 @@
   - Adds a Windows Firewall rule allowing the CAD port ONLY from your PD subnets
   - Registers a startup task that runs the CAD as NETWORK SERVICE (least privilege) and restarts it on failure
 
-  Run from an elevated PowerShell prompt in the extracted CapitalCAD folder:
+  Easiest: double-click INSTALL-ON-SERVER.bat in the CapitalCAD folder (it asks for administrator
+  permission and runs this script). Or, from an elevated PowerShell prompt in that folder:
     Set-ExecutionPolicy -Scope Process Bypass
     .\scripts\install-server.ps1 -AllowedSubnets 10.20.30.0/24,10.20.31.0/24
 
@@ -21,7 +22,7 @@
 #>
 #Requires -RunAsAdministrator
 param(
-    [Parameter(Mandatory = $true)][string[]]$AllowedSubnets,
+    [string[]]$AllowedSubnets,
     [string]$InstallDir = "C:\CapitalCAD",
     [int]$Port = 8443,
     [string]$TaskName = "CapitalCAD"
@@ -50,6 +51,20 @@ if ($python -like "$env:SystemDrive\Users\*") {
 }
 Write-Host "Python $ver : $python"
 
+# --- Which networks may connect (suggest this server's own network) ------------------------------
+if (-not $AllowedSubnets) {
+    $ipObj = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" } | Select-Object -First 1
+    $suggest = if ($ipObj) { ($ipObj.IPAddress.Split(".")[0..2] -join ".") + ".0/24" } else { "" }
+    Write-Host ""
+    Write-Host "Which networks may use CapitalCAD? Include the dispatch computers and the MDT/VPN range." -ForegroundColor Cyan
+    Write-Host "Press Enter to accept the suggestion in [brackets], or type ranges separated by commas."
+    $ans = Read-Host "Allowed networks [$suggest]"
+    if (-not $ans) { $ans = $suggest }
+    $AllowedSubnets = @($ans.Split(",") | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if (-not $AllowedSubnets) { throw "At least one network range is needed (for example 10.20.30.0/24)." }
+}
+
 # --- 2. Copy application files ------------------------------------------------------------------
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 foreach ($d in @("cad", "static", "docs", "scripts")) {
@@ -61,17 +76,8 @@ foreach ($f in @("manage.py", "config.example.ini", "README.md")) {
 $data = Join-Path $InstallDir "data"
 New-Item -ItemType Directory -Force -Path $data, (Join-Path $data "backups"), (Join-Path $data "logs") | Out-Null
 
-# --- 3. config.ini --------------------------------------------------------------------------------
+# --- 3. Settings are created by the guided setup at the end -------------------------------------
 $cfg = Join-Path $InstallDir "config.ini"
-if (-not (Test-Path $cfg)) {
-    $text = Get-Content (Join-Path $InstallDir "config.example.ini") -Raw
-    $text = $text -replace "(?m)^allowed_networks =.*$", ("allowed_networks = " + ($AllowedSubnets -join ", "))
-    $text = $text -replace "(?m)^port = .*$", "port = $Port"
-    Set-Content -Path $cfg -Value $text -Encoding UTF8
-    Write-Host "Created $cfg (edit agency name / ORI / archive paths as needed)."
-} else {
-    Write-Host "Keeping existing $cfg"
-}
 
 # --- 4. Permissions (SIDs avoid problems on non-English Windows) -----------------------------------
 # S-1-5-32-544 Administrators, S-1-5-18 SYSTEM, S-1-5-20 NETWORK SERVICE
@@ -97,18 +103,34 @@ Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Pr
     -Settings $settings -Description "CapitalCAD server" -Force | Out-Null
 Write-Host "Startup task '$TaskName' registered (runs as NETWORK SERVICE, restarts on failure)."
 
-# --- 7. Next steps ----------------------------------------------------------------------------------
-$hasCert = (Test-Path (Join-Path $data "tls.crt")) -and (Test-Path (Join-Path $data "tls.key"))
+# --- 7. Guided setup: settings, certificate, administrator, call numbering ---------------------------
 Write-Host ""
-Write-Host "== Next steps ==" -ForegroundColor Cyan
+Push-Location $InstallDir
+& $python manage.py setup-server --networks ($AllowedSubnets -join ",")
+Pop-Location
+
+# --- 8. Start CapitalCAD ----------------------------------------------------------------------------
+$hasCert = (Test-Path (Join-Path $data "tls.crt")) -and (Test-Path (Join-Path $data "tls.key"))
 if (-not $hasCert) {
-    Write-Host " 1. Put the TLS certificate and key (PEM) at $data\tls.crt and $data\tls.key" -ForegroundColor Yellow
-    Write-Host "    (from your IT/internal CA - see docs\INSTALL_WINDOWS.md step 3). The CAD will not start without them."
-} else { Write-Host " 1. TLS certificate found." }
-Write-Host " 2. Edit $cfg  (agency name, ORI, [archive] dir, [audit] mirror_dir)"
-Write-Host " 3. Create the first administrator:"
-Write-Host "      cd $InstallDir ; & '$python' manage.py create-admin <yourname>"
-Write-Host " 4. Start it:   Start-ScheduledTask -TaskName $TaskName"
-Write-Host " 5. Verify:     & '$python' manage.py check"
-Write-Host "    Log:        Get-Content $data\logs\server.log -Tail 20"
-Write-Host " 6. From a dispatch PC browse to  https://<this-server-name>:$Port"
+    Write-Host ""
+    Write-Host "CapitalCAD is installed but not started: it still needs a security certificate." -ForegroundColor Yellow
+    Write-Host "When you have one, run INSTALL-ON-SERVER.bat again (your settings and data are kept)."
+    return
+}
+Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue   # restart so new settings take effect
+Start-Sleep -Seconds 2
+$started = Get-Date
+Start-ScheduledTask -TaskName $TaskName
+Start-Sleep -Seconds 6
+$log = Join-Path $data "logs\server.log"
+$fresh = (Test-Path $log) -and ((Get-Item $log).LastWriteTime -ge $started)
+if ($fresh -and ((Get-Content $log -Tail 5) -match "running at")) {
+    Write-Host ""
+    Write-Host "CapitalCAD is running. It starts by itself whenever this server restarts." -ForegroundColor Green
+    Write-Host "Dispatch computers open:  https://$($env:COMPUTERNAME):$Port"
+    Start-Process "https://localhost:$Port"
+} else {
+    Write-Host ""
+    Write-Host "CapitalCAD did not start. Last lines of the log:" -ForegroundColor Yellow
+    if (Test-Path $log) { Get-Content $log -Tail 15 }
+}

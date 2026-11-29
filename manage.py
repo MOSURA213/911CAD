@@ -8,6 +8,7 @@
   python manage.py backup [PATH]               Write a consistent copy of the database
   python manage.py export [--from D] [--to D] [-o FILE.zip]   Full data export (JSON + CSV)
   python manage.py set-next-number call|case N [--year YYYY]   Set the next number issued
+  python manage.py setup-server                Guided setup for a shared server (run by INSTALL-ON-SERVER.bat)
   python manage.py check                       Verify the whole configuration (run after install)
   python manage.py test-alert fire|ems          Send a TEST page to Active911
   python manage.py verify-audit                Check the audit log hash chain for tampering
@@ -51,6 +52,42 @@ def ask(question, default=""):
     return ans or default
 
 
+def _admin_and_numbers(config_path):
+    """Shared by both setups: first administrator account and the starting call number."""
+    cfg = Config(config_path)
+    app = App(cfg)
+    db = app.db
+    if not db.conn().execute("SELECT 1 FROM users WHERE role='admin' AND active=1").fetchone():
+        print("\nCreate your administrator account (you will use this to sign in).")
+        username = ask("Username", getpass.getuser().lower())
+        full = ask("Your full name", username)
+        pw = prompt_password(cfg, username)
+        now = now_iso()
+        with db.tx() as c:
+            uid = c.execute("INSERT INTO users(agency_id, username, full_name, role, pw_hash, must_change_pw,"
+                            " created_at, updated_at) VALUES (?,?,?,?,?,0,?,?)",
+                            (app.agency_id, username, full, "admin", auth.hash_password(pw), now, now)).lastrowid
+            db.audit(c, None, "cli", "USER_CREATE", "user", uid, {"username": username, "role": "admin"})
+        print(f"Administrator '{username}' created.")
+
+    year = datetime.now().year
+    issued = db.conn().execute("SELECT value FROM counters WHERE agency_id=? AND year=? AND kind='call'",
+                               (app.agency_id, year)).fetchone()
+    if not issued:
+        from cad.api import format_number
+        print(f"\nValcour has already used call numbers this year. To avoid duplicates when the data goes back,")
+        print("continue after Valcour's last number. Leave blank to start at 1.")
+        nxt = ask("Next call number to use (just the number, e.g. 4512)", "")
+        if nxt.isdigit() and int(nxt) > 1:
+            with db.tx() as c:
+                c.execute("INSERT INTO counters(agency_id, year, kind, value) VALUES (?,?,?,?)",
+                          (app.agency_id, year, "call", int(nxt) - 1))
+                db.audit(c, None, "cli", "COUNTER_SET", "counter", f"call-{year}", {"next": int(nxt)})
+        print("First call number will be " + format_number(cfg, "call", year, int(nxt) if nxt.isdigit() else 1))
+
+    return cfg, app
+
+
 def setup_single_pc(config_path):
     """Guided setup: config for this computer only, first administrator, starting call number."""
     print("\n=== CapitalCAD setup (this computer only) ===\n")
@@ -83,36 +120,7 @@ def setup_single_pc(config_path):
             f.write(text)
         print(f"\nSaved settings to {config_path}")
 
-    cfg = Config(config_path)
-    app = App(cfg)
-    db = app.db
-    if not db.conn().execute("SELECT 1 FROM users WHERE role='admin' AND active=1").fetchone():
-        print("\nCreate your administrator account (you will use this to sign in).")
-        username = ask("Username", getpass.getuser().lower())
-        full = ask("Your full name", username)
-        pw = prompt_password(cfg, username)
-        now = now_iso()
-        with db.tx() as c:
-            uid = c.execute("INSERT INTO users(agency_id, username, full_name, role, pw_hash, must_change_pw,"
-                            " created_at, updated_at) VALUES (?,?,?,?,?,0,?,?)",
-                            (app.agency_id, username, full, "admin", auth.hash_password(pw), now, now)).lastrowid
-            db.audit(c, None, "cli", "USER_CREATE", "user", uid, {"username": username, "role": "admin"})
-        print(f"Administrator '{username}' created.")
-
-    year = datetime.now().year
-    issued = db.conn().execute("SELECT value FROM counters WHERE agency_id=? AND year=? AND kind='call'",
-                               (app.agency_id, year)).fetchone()
-    if not issued:
-        from cad.api import format_number
-        print(f"\nValcour has already used call numbers this year. To avoid duplicates when the data goes back,")
-        print("continue after Valcour's last number. Leave blank to start at 1.")
-        nxt = ask("Next call number to use (just the number, e.g. 4512)", "")
-        if nxt.isdigit() and int(nxt) > 1:
-            with db.tx() as c:
-                c.execute("INSERT INTO counters(agency_id, year, kind, value) VALUES (?,?,?,?)",
-                          (app.agency_id, year, "call", int(nxt) - 1))
-                db.audit(c, None, "cli", "COUNTER_SET", "counter", f"call-{year}", {"next": int(nxt)})
-        print("First call number will be " + format_number(cfg, "call", year, int(nxt) if nxt.isdigit() else 1))
+    _admin_and_numbers(config_path)
 
     print("\nSetup complete. Start the CAD by double-clicking the start file")
     print("(Windows: start-cad.bat   Mac: start-cad.command), or run: python manage.py serve --open")
@@ -203,6 +211,138 @@ def run_checks(cfg, app):
     return 1 if fails else 0
 
 
+def _local_ip():
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))  # no packet is sent; this just picks the outgoing interface
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return "127.0.0.1"
+
+
+def _find_openssl():
+    import shutil
+    found = shutil.which("openssl")
+    if found:
+        return found
+    for cand in (r"C:\Program Files\Git\usr\bin\openssl.exe", r"C:\Program Files\Git\mingw64\bin\openssl.exe",
+                 r"C:\Program Files (x86)\Git\usr\bin\openssl.exe"):
+        if os.path.exists(cand):
+            return cand
+    return None
+
+
+def _setup_certificate(cfg_path, host, ip):
+    """Use a certificate from IT, or create a self-signed one with OpenSSL. Returns True when one is in place."""
+    import shutil
+    import ssl
+    import subprocess
+    data = os.path.join(os.path.dirname(os.path.abspath(cfg_path)), "data")
+    os.makedirs(data, exist_ok=True)
+    crt, key = os.path.join(data, "tls.crt"), os.path.join(data, "tls.key")
+
+    def loads():
+        try:
+            ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(crt, key)
+            return True
+        except (OSError, ssl.SSLError) as e:
+            print(f"  The certificate files could not be used: {e}")
+            return False
+
+    if os.path.exists(crt) and os.path.exists(key) and loads():
+        print("Security certificate: found and working (data\\tls.crt, data\\tls.key).")
+        return True
+    print("\nCapitalCAD needs a security certificate so connections to it are encrypted.")
+    print("  1 = I have certificate files from IT (a .crt and a .key file)")
+    print("  2 = Make one now (self-signed - fine for a closed department network)")
+    print("  3 = Skip for now (CapitalCAD will not start until a certificate is added)")
+    choice = ask("Choose 1, 2 or 3", "2")
+    if choice == "1":
+        src_crt = ask("Full path of the certificate file (.crt or .pem)").strip('"')
+        src_key = ask("Full path of the private key file (.key)").strip('"')
+        try:
+            shutil.copyfile(src_crt, crt)
+            shutil.copyfile(src_key, key)
+        except OSError as e:
+            print(f"  Could not copy the files: {e}")
+            return False
+        return loads()
+    if choice == "2":
+        openssl = _find_openssl()
+        if not openssl:
+            print("\n  OpenSSL was not found on this computer. The easiest way to get it:")
+            print("  install 'Git for Windows' from https://git-scm.com (all default options), then run")
+            print("  this setup again:  py manage.py setup-server")
+            return False
+        san = f"subjectAltName=DNS:{host},DNS:localhost,IP:{ip},IP:127.0.0.1"
+        r = subprocess.run([openssl, "req", "-x509", "-newkey", "rsa:3072", "-sha256", "-days", "825", "-nodes",
+                            "-keyout", key, "-out", crt, "-subj", f"/CN={host}", "-addext", san],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            print("  OpenSSL failed:\n" + (r.stderr or r.stdout))
+            return False
+        print(f"  Created a certificate for {host} ({ip}).")
+        print(f"  Each dispatch PC must trust it once: copy {crt} to the PC, double-click it,")
+        print("  Install Certificate > Local Machine > 'Place all certificates in the following store' >")
+        print("  Trusted Root Certification Authorities. (Or ask IT to push it by Group Policy.)")
+        return loads()
+    return False
+
+
+def setup_server(config_path, networks=None):
+    """Guided setup for a shared server: settings, certificate, administrator, call numbering, check."""
+    import ipaddress
+    import re as _re
+    import socket
+    print("\n=== CapitalCAD server setup ===\n")
+    host = socket.gethostname()
+    ip = _local_ip()
+    if os.path.exists(config_path):
+        print(f"Settings already exist ({config_path}); keeping them.")
+    else:
+        with open(os.path.join(HERE, "config.example.ini"), encoding="utf-8") as f:
+            text = f.read()
+        agency = ask("Agency name", "Montpelier Police Department")
+        prefix = ask("Letters in your call numbers (26MPD0001 -> MPD)", "MPD").upper()
+        if not networks:
+            suggested = f"{ip.rsplit('.', 1)[0]}.0/24" if ip.count(".") == 3 and not ip.startswith("127.") else ""
+            print(f"\nThis server's address is {ip}. Which networks may use CapitalCAD?")
+            print("Include the dispatch computers and the MDT/VPN address range. Separate several with commas.")
+            networks = ask("Allowed networks", suggested)
+        nets = []
+        for n in [x.strip() for x in (networks or "").split(",") if x.strip()]:
+            try:
+                nets.append(str(ipaddress.ip_network(n, strict=False)))
+            except ValueError:
+                print(f"  Skipping '{n}': not a network range like 10.20.30.0/24")
+        print("\nTo keep a copy of every call (PDFs) on a shared drive, enter its network path,")
+        print(r"for example \\townserver\police\CAD\Calls  (ask IT what your I: drive points to; type 'net use').")
+        archive = ask("Shared folder for call copies (blank = skip)", "")
+        subs = {
+            r"(?m)^name = .*$": f"name = {agency}",
+            r"(?m)^call_number_format = .*$": "call_number_format = {yy}" + prefix + "{seq:04d}",
+            r"(?m)^case_prefix = .*$": f"case_prefix = {prefix}",
+            r"(?m)^allowed_networks =.*$": "allowed_networks = " + ", ".join(nets),
+        }
+        for pat, val in subs.items():
+            text = _re.sub(pat, lambda _m, v=val: v, text)
+        if archive:
+            text = _re.sub(r"(?m)^dir =.*$", lambda _m: f"dir = {archive}", text, count=1)
+        with open(config_path, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(f"\nSaved settings to {config_path}")
+    have_cert = _setup_certificate(config_path, host, ip)
+    cfg, app = _admin_and_numbers(config_path)
+    print("\nChecking everything...")
+    run_checks(cfg, app)
+    print("Setup finished." if have_cert else "Setup finished, except the certificate (see above).")
+    print(f"Dispatch computers open:  https://{host}:8443   (or https://{ip}:8443)\n")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="CapitalCAD management")
     ap.add_argument("--config", default=os.path.join(HERE, "config.ini"))
@@ -210,6 +350,8 @@ def main():
     p = sub.add_parser("serve")
     p.add_argument("--open", action="store_true", help="open the CAD in the browser once it starts")
     sub.add_parser("setup", help="guided first-time setup for use on this one computer")
+    p = sub.add_parser("setup-server", help="guided setup for a shared server")
+    p.add_argument("--networks", help="allowed networks, comma-separated (skips that question)")
     p = sub.add_parser("create-admin")
     p.add_argument("username")
     p.add_argument("--full-name", default=None)
@@ -236,6 +378,8 @@ def main():
 
     if args.cmd == "setup":
         return setup_single_pc(args.config)
+    if args.cmd == "setup-server":
+        return setup_server(args.config, args.networks)
     if not os.path.exists(args.config) and args.cmd != "make-cert":
         print(f"Config file not found: {args.config}\nCopy config.example.ini to config.ini and edit it first.")
         return 2

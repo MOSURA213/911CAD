@@ -5,6 +5,7 @@ A self-hosted computer-aided dispatch and call-logging system that keeps a polic
 It was built to get an agency through an outage of several weeks (for example, the Valcour outage). The data model already carries an agency ID on every record, so the same codebase can grow into a regional or statewide system. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 > **New here? Read [CapitalCAD-Start-Here.pdf](CapitalCAD-Start-Here.pdf)**, a plain-language guide for the whole department.
+> **Installing on a server yourself?** Follow [CapitalCAD-Server-Setup-Guide.pdf](CapitalCAD-Server-Setup-Guide.pdf): install Python, then double-click `INSTALL-ON-SERVER.bat` and answer the questions.
 >
 > **To install securely, follow [docs/INSTALL_WINDOWS.md](docs/INSTALL_WINDOWS.md)** (server, dispatcher PCs, MDTs, go-live checklist). **Read [docs/SECURITY_CJIS.md](docs/SECURITY_CJIS.md) before going live.** This system will hold criminal justice information. Your agency's CJIS obligations still apply during an outage. Coordinate with your agency's TAC and the state CJIS Systems Officer.
 
