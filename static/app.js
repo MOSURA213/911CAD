@@ -283,9 +283,19 @@ async function refreshBoard(background = false) {
   const r = await api("GET", "/api/board" + (S.seq !== null ? `?since=${S.seq}` : ""), undefined, { background });
   if (r.changed === false) return;
   S.seq = r.seq;
+  const queueChanged = S.board && S.board.my_queue !== r.my_queue;
   S.board = r;
   if (S.view === "board") renderBoard();
+  if (S.view === "queue" && queueChanged) renderView();
   renderOfficerBar();
+  updateQueueCount();
+}
+function updateQueueCount() {
+  const el = $("#queue-count");
+  if (!el) return;
+  const n = (S.board && S.board.my_queue) || 0;
+  el.textContent = n ? String(n) : "";
+  el.title = n ? `${n} closed call${n === 1 ? "" : "s"} waiting for your case notes` : "";
 }
 async function refreshAll() {
   S.seq = null;
@@ -301,13 +311,16 @@ async function refreshAll() {
 
 // ---------------------------------------------------------------- shell
 function renderShell() {
-  const views = [["board", "Board"], ["inactive", "Inactive"], ["search", "Search"]];
+  const views = [["board", "Board"], ["inactive", "Inactive"]];
+  if (can("report.write") || can("report.approve")) views.push(["queue", "Work queue"]);
+  views.push(["search", "Search"]);
   if (can("rms.view")) views.push(["records", "Records"]);
   if (can("admin") || can("unit.manage")) views.push(["admin", "Admin"]);
   if (can("audit")) views.push(["audit", "Audit"]);
   if (can("export")) views.push(["export", "Export"]);
   if (can("import") && !DEMO) views.push(["import", "Import"]);
-  const nav = h("nav", {}, views.map(([v, t]) => h("button", { class: S.view === v ? "active" : "", onclick: () => setView(v) }, t)));
+  const nav = h("nav", {}, views.map(([v, t]) => h("button", { class: S.view === v ? "active" : "", onclick: () => setView(v) }, t,
+    v === "queue" ? h("span", { id: "queue-count", class: "count-badge" }) : null)));
   const clock = h("span", { class: "clock", id: "clock" });
   const theme = store("cad-theme") || (DEMO ? null : "dark");
   if (theme) document.documentElement.dataset.theme = theme;
@@ -332,6 +345,7 @@ function renderShell() {
   $("#app").replaceChildren(h("div", { class: "shell" }, header, officerBar, main));
   tickClock();
   renderView();
+  updateQueueCount();
 }
 function tickClock() {
   const c = $("#clock");
@@ -353,6 +367,7 @@ function renderView() {
   if (S.view === "board") renderBoard();
   else if (S.view === "search") main.replaceChildren(searchView());
   else if (S.view === "inactive") main.replaceChildren(inactiveView());
+  else if (S.view === "queue") main.replaceChildren(queueView());
   else if (S.view === "records") main.replaceChildren(recordsView());
   else if (S.view === "admin") main.replaceChildren(adminView());
   else if (S.view === "audit") main.replaceChildren(auditView());
@@ -761,6 +776,7 @@ function renderDrawer() {
     h("h3", {}, "Narrative / chronology"), narrBlock,
     h("h3", {}, "Units"), unitsBlock,
     h("h3", {}, "Call details"), df, placeBlock,
+    caseNotesBlock(c, d),
     alertBlock,
     sheetBlock,
     callReportsBlock(c, d),
@@ -878,6 +894,105 @@ function searchView() {
   return h("div", { class: "view" }, h("h2", {}, "Search calls"), f, results);
 }
 
+// ---------------------------------------------------------------- primary officer, case notes, work queue
+async function officerList() {
+  if (!S.officers) S.officers = (await api("GET", "/api/officers")).officers;
+  return S.officers;
+}
+function caseNotesBlock(c, d) {
+  const closed = c.status === "CLOSED";
+  const po = d.primary_officer;
+  const mine = po && po.id === S.me.user.id;
+  const canSet = (can("call.edit") && !closed) || can("report.approve");
+  const poRow = h("div", { class: "row" }, h("span", { class: "muted" }, "Primary officer:"),
+    po ? h("strong", {}, po.name) : h("span", { class: "muted" }, "none yet"));
+  if (canSet) {
+    const sel = h("select", { style: "width:auto" }, h("option", { value: "" }, po ? "Change to…" : "Choose officer…"));
+    officerList().then((list) => sel.append(...list.map((o) => h("option", { value: o.id }, o.name)))).catch(() => {});
+    poRow.append(sel, h("button", { class: "small no-print", onclick: () => sel.value &&
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: Number(sel.value) }), "Primary officer set") }, "Set"));
+    if (po) poRow.append(h("button", { class: "small no-print", onclick: () =>
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: null }), "Primary officer cleared") }, "clear"));
+  } else if (can("report.write") && !closed && !mine) {
+    poRow.append(h("button", { class: "small no-print", onclick: () =>
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: S.me.user.id }), "You're the primary officer") }, "I'm primary"));
+  }
+  let status = null;
+  if (po && c.casework_done_at) {
+    status = h("div", { class: "row" }, h("span", {}, `✓ Case notes complete ${fmt(c.casework_done_at)}${d.casework_done_name ? " — " + d.casework_done_name : ""}`),
+      mine || can("report.approve") ? h("button", { class: "small no-print", onclick: () =>
+        act(() => api("POST", `/api/calls/${c.id}/casework`, { done: false }), "Back in the work queue") }, "Reopen case notes") : null);
+  } else if (po && closed) {
+    status = h("div", { class: "row" }, h("span", { class: "error" }, `In ${mine ? "your" : po.name + "'s"} work queue: case notes not complete.`),
+      mine || can("report.approve") ? h("button", { class: "small primary no-print", onclick: () =>
+        ask("Mark the case notes complete? The call leaves the work queue. You can still add notes later.", { okLabel: "Mark complete" })
+          .then((ok) => ok && act(() => api("POST", `/api/calls/${c.id}/casework`, { done: true }), "Case notes complete")) }, "Mark case notes complete") : null);
+  } else if (po) {
+    status = h("div", { class: "muted" }, `When this call is closed it goes to ${mine ? "your" : po.name + "'s"} work queue for case notes.`);
+  }
+  const notes = d.case_notes || [];
+  const list = notes.length ? h("div", { class: "case-notes" }, notes.map((n) => h("div", { class: "case-note" },
+    h("div", { class: "muted mono" }, `${fmt(n.at)}  ${n.full_name}${n.badge ? " #" + n.badge : ""}`),
+    h("div", { class: "pre" }, n.text)))) : h("div", { class: "muted" }, "No case notes yet.");
+  let form = null;
+  if (can("report.write")) {
+    const ta = h("textarea", { rows: 4, maxlength: 20000, placeholder: "Case note: what you did, who you spoke to, follow-up… (Ctrl+Enter to save)" });
+    const save = () => {
+      if (!ta.value.trim()) return;
+      act(() => api("POST", `/api/calls/${c.id}/case-notes`, { text: ta.value }), "Case note saved");
+    };
+    ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); save(); } });
+    form = h("div", { class: "no-print", style: "margin-top:6px" }, ta,
+      h("div", { class: "row", style: "margin-top:4px" }, h("button", { class: "primary", onclick: save }, "Add case note"),
+        h("span", { class: "muted" }, "Notes can't be edited later; add a new note to correct one.")));
+  }
+  return h("div", {}, h("h3", {}, "Primary officer & case notes"), poRow, status, list, form);
+}
+
+function queueView() {
+  const st = S.queue || (S.queue = { officer: String(S.me.user.id), show: "open" });
+  const supervisor = can("report.approve");
+  const tbody = h("tbody", {});
+  const info = h("span", { class: "muted" });
+  const offSel = h("select", { style: "width:auto", onchange: (e) => { st.officer = e.target.value; load(); } },
+    h("option", { value: String(S.me.user.id) }, "My work queue"),
+    supervisor ? h("option", { value: "all", selected: st.officer === "all" }, "All officers") : null);
+  if (supervisor) officerList().then((list) => offSel.append(...list.filter((o) => o.id !== S.me.user.id)
+    .map((o) => h("option", { value: o.id, selected: st.officer === String(o.id) }, o.name)))).catch(() => {});
+  const showSel = h("select", { style: "width:auto", onchange: (e) => { st.show = e.target.value; load(); } },
+    h("option", { value: "open", selected: st.show === "open" }, "Waiting for case notes"),
+    h("option", { value: "done", selected: st.show === "done" }, "Completed (recent)"));
+  const cols = () => ["Call #", "Closed", "Type", "Location", "Disposition", "Case #", "Notes", "Last note"]
+    .concat(st.officer === "all" ? ["Officer"] : []).concat(st.show === "done" ? ["Completed"] : []);
+  const thead = h("thead", {});
+  async function load() {
+    thead.replaceChildren(h("tr", {}, cols().map((t) => h("th", {}, t))));
+    try {
+      const r = await api("GET", `/api/workqueue?officer=${encodeURIComponent(st.officer)}&show=${st.show}`);
+      tbody.replaceChildren(...(r.items.length ? r.items.map((k) => h("tr", { class: "click", onclick: () => openCall(k.id) },
+        h("td", { class: "mono" }, k.call_number),
+        h("td", { class: "mono" }, fmt(k.closed_at).slice(0, 16)),
+        h("td", {}, discTag(k), " ", k.call_type),
+        h("td", {}, [k.location_address || k.location_common || "", k.location_city ? `, ${k.location_city}` : ""]),
+        h("td", {}, k.disposition || ""),
+        h("td", { class: "mono" }, k.case_number || ""),
+        h("td", {}, k.notes ? String(k.notes) : h("span", { class: "error" }, "none")),
+        h("td", { class: "mono" }, k.last_note_at ? fmt(k.last_note_at).slice(0, 16) : ""),
+        st.officer === "all" ? h("td", {}, k.officer_name) : null,
+        st.show === "done" ? h("td", { class: "mono" }, fmt(k.casework_done_at).slice(0, 16)) : null)) :
+        [h("tr", {}, h("td", { colspan: cols().length, class: "muted" }, st.show === "open" ? "Nothing waiting. 👍" : "None."))]));
+      info.textContent = st.show === "open" ? `${r.items.length} call${r.items.length === 1 ? "" : "s"} waiting for case notes, oldest first` : `${r.items.length} completed`;
+    } catch (e) { toast(e.message, true); }
+  }
+  load();
+  return h("div", { class: "view" },
+    h("div", { class: "row" }, h("h2", { style: "margin:0" }, "Work queue"), info),
+    h("p", { class: "muted" }, "Closed calls where you're the primary officer stay here until you write your case notes and click " +
+      "“Mark case notes complete” on the call."),
+    h("div", { class: "row", style: "margin:8px 0" }, offSel, showSel),
+    h("table", {}, thead, tbody));
+}
+
 // ---------------------------------------------------------------- inactive (closed) calls
 const INACTIVE_RANGES = [["24", "Last 24 hours"], ["72", "Last 3 days"], ["168", "Last 7 days"], ["720", "Last 30 days"], ["all", "All closed calls"], ["custom", "Pick dates…"]];
 function inactiveView() {
@@ -908,6 +1023,7 @@ function inactiveView() {
     h("td", { class: "mono" }, c.units || ""),
     h("td", { class: "mono hide-sm" }, c.closed_at ? fmt(c.closed_at).slice(0, 16) : ""),
     h("td", {}, c.disposition || ""),
+    h("td", { class: "hide-sm" }, c.primary_officer || ""),
     h("td", { class: "mono hide-sm" }, c.case_number || ""));
   async function load(append = false) {
     custom.style.display = st.range === "custom" ? "" : "none";
@@ -928,7 +1044,7 @@ function inactiveView() {
       tbody.append(...r.results.map(row));
       count += r.results.length;
       offset += r.results.length;
-      if (!count) tbody.replaceChildren(h("tr", {}, h("td", { colspan: 8, class: "muted" }, "No closed calls match.")));
+      if (!count) tbody.replaceChildren(h("tr", {}, h("td", { colspan: 9, class: "muted" }, "No closed calls match.")));
       info.textContent = `${count}${r.more ? "+" : ""} closed call${count === 1 ? "" : "s"}, newest first`;
       more.style.display = r.more ? "" : "none";
     } catch (e) { toast(e.message, true); }
@@ -940,8 +1056,8 @@ function inactiveView() {
       sel("range", INACTIVE_RANGES), custom,
       sel("disc", [["", "All departments"], ["POLICE", "Police"], ["FIRE", "Fire"], ["EMS", "EMS"]]),
       typeSel, text),
-    h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Received", "Type", "Location", "Units", "Closed", "Disposition", "Case #"]
-      .map((t, i) => h("th", { class: [1, 5, 7].includes(i) ? "hide-sm" : "" }, t)))), tbody),
+    h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Received", "Type", "Location", "Units", "Closed", "Disposition", "Primary officer", "Case #"]
+      .map((t, i) => h("th", { class: [1, 5, 7, 8].includes(i) ? "hide-sm" : "" }, t)))), tbody),
     h("div", { class: "row", style: "margin-top:8px" }, more));
 }
 

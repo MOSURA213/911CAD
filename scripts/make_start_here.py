@@ -283,7 +283,6 @@ def build(out):
                  ["Get a case number", "Click <b>Get case #</b> at the top of the call."],
                  ["Page Fire or EMS again", "Click <b>Page Fire</b> or <b>Page EMS</b> on the call (for example "
                                             "for a second alarm)."],
-                 ["Show only one department", "Use the <b>All / Police / Fire / EMS</b> buttons above the call list."],
                  ["Close a call", "Pick a disposition at the bottom of the call and click <b>Close call</b>. Units "
                                   "still on it are cleared automatically."],
                  ["Fire / EMS call sheet", "On the finished call click <b>Fire call sheet (PDF)</b> or <b>EMS call "
@@ -291,6 +290,7 @@ def build(out):
                  ["Find an old call", "<b>Inactive</b> lists closed calls, newest first. <b>Search</b> finds any call by name, plate, address or unit."],
                  ["Look up a person, place or vehicle", "Click <b>Records</b>. On a call, click <b>Link</b> next to a "
                                                         "person or vehicle to connect it to their record or create one."],
+                 ["Case notes (officers)", "Your closed calls wait in <b>Work queue</b>: add notes, then <b>Mark case notes complete</b>."],
                  ["Write a report (officers)", "Open the call and click <b>Write report</b>. Fix anything in the yellow "
                                                "box, then <b>Submit for approval</b>."],
                  ["See a red CAUTION banner", "Read it to the responding units. It comes from the records. Confirm "

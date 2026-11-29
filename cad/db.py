@@ -141,6 +141,16 @@ CREATE TABLE IF NOT EXISTS call_narrative (
 );
 CREATE INDEX IF NOT EXISTS idx_narr_call ON call_narrative(call_id);
 
+-- Officer case notes on a call (separate from the dispatch narrative). Append-only.
+CREATE TABLE IF NOT EXISTS call_case_notes (
+    id      INTEGER PRIMARY KEY,
+    call_id INTEGER NOT NULL REFERENCES calls(id),
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    at      TEXT NOT NULL,
+    text    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_casenotes_call ON call_case_notes(call_id);
+
 CREATE TABLE IF NOT EXISTS call_units (
     id            INTEGER PRIMARY KEY,
     call_id       INTEGER NOT NULL REFERENCES calls(id),
@@ -543,6 +553,10 @@ CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit_log
 BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit_log
 BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS case_notes_no_update BEFORE UPDATE ON call_case_notes
+BEGIN SELECT RAISE(ABORT, 'case notes are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS case_notes_no_delete BEFORE DELETE ON call_case_notes
+BEGIN SELECT RAISE(ABORT, 'case notes are append-only'); END;
 CREATE TRIGGER IF NOT EXISTS calls_no_delete BEFORE DELETE ON calls
 BEGIN SELECT RAISE(ABORT, 'calls cannot be deleted'); END;
 """
@@ -621,6 +635,12 @@ class Database:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
 
         add("users", "enabled_at", "TEXT")
+        # Primary officer / work queue
+        add("calls", "primary_officer_id", "INTEGER")
+        add("calls", "casework_done_at", "TEXT")
+        add("calls", "casework_done_by", "INTEGER")
+        add("call_units", "officer_user_id", "INTEGER")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_calls_primary ON calls(primary_officer_id, status)")
         # Fire / EMS support
         add("call_types", "discipline", "TEXT NOT NULL DEFAULT 'POLICE'")
         add("units", "discipline", "TEXT NOT NULL DEFAULT 'POLICE'")

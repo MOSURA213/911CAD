@@ -402,7 +402,8 @@ def board(req):
         (aid,)))
     units = rows_to_list(c.execute(BOARD_UNITS_SQL, (aid,)))
     # Closed calls are not on the board; they're on the Inactive tab (search with status=CLOSED).
-    return {"seq": seq, "changed": True, "calls": calls, "units": units}
+    from .workqueue import my_queue_count
+    return {"seq": seq, "changed": True, "calls": calls, "units": units, "my_queue": my_queue_count(c, req)}
 
 
 # ---------------------------------------------------------------------------
@@ -511,8 +512,9 @@ def call_detail(req, call_id):
             "SELECT id, call_number, received_at, call_type, disposition FROM calls"
             " WHERE agency_id=? AND id<>? AND location_key = ?"
             " ORDER BY received_at DESC LIMIT 15", (req.app.agency_id, call_id, call["location_key"])))
-    from . import rms
+    from . import rms, workqueue
     rms.enrich_call_detail(c, req, out)
+    workqueue.enrich_call_detail(c, req, out)
     discs = {call.get("discipline") or "POLICE"} | {r[0] for r in c.execute(
         "SELECT u.discipline FROM call_units cu JOIN units u ON u.id=cu.unit_id WHERE cu.call_id=?", (call_id,))}
     out["callsheets"] = [k for k in ("FIRE", "EMS") if k in discs]
@@ -593,6 +595,8 @@ def close_call(req, call_id):
         for u in c.execute("SELECT * FROM units WHERE current_call_id=?", (call_id,)).fetchall():
             _set_unit_status(c, req, row_to_dict(u), "AVAILABLE", None, "cleared when call closed")
         now = now_iso()
+        from .workqueue import auto_primary
+        auto_primary(c, req, call_id)
         c.execute("UPDATE calls SET status='CLOSED', disposition=?, closed_at=?, closed_by=? WHERE id=?",
                   (disp, now, req.user["id"], call_id))
         touch_call(c, call_id)
@@ -702,6 +706,7 @@ def search_calls(req):
     rows = rows_to_list(req.app.db.conn().execute(
         f"""SELECT c.id, c.call_number, c.case_number, c.status, c.received_at, c.call_type, c.priority, c.discipline,
                    c.location_address, c.location_city, c.location_common, c.caller_name, c.disposition, c.closed_at,
+                   (SELECT full_name FROM users u WHERE u.id = c.primary_officer_id) AS primary_officer,
                    (SELECT group_concat(DISTINCT unit_code) FROM call_units cu WHERE cu.call_id=c.id) AS units
             FROM calls c WHERE {' AND '.join(where)} ORDER BY c.received_at DESC, c.id DESC LIMIT ? OFFSET ?""",
         args + [limit + 1, offset]))
@@ -820,9 +825,12 @@ def _set_unit_status(c, req, unit, status, call_id, note):
         if cu is None:
             has_units = c.execute("SELECT 1 FROM call_units WHERE call_id=? AND cleared_at IS NULL LIMIT 1",
                                   (target,)).fetchone()
-            c.execute("INSERT INTO call_units(call_id, unit_id, unit_code, officer_name, is_primary, dispatched_at)"
-                      " VALUES (?,?,?,?,?,?)",
-                      (target, unit["id"], unit["unit_code"], unit["officer_name"], 0 if has_units else 1, at))
+            c.execute("INSERT INTO call_units(call_id, unit_id, unit_code, officer_name, officer_user_id, is_primary,"
+                      " dispatched_at) VALUES (?,?,?,?,?,?,?)",
+                      (target, unit["id"], unit["unit_code"], unit["officer_name"], unit["officer_user_id"],
+                       0 if has_units else 1, at))
+            from .workqueue import auto_primary
+            auto_primary(c, req, target)
             cu = c.execute("SELECT * FROM call_units WHERE call_id=? AND unit_id=? AND cleared_at IS NULL",
                            (target, unit["id"])).fetchone()
         col = TIME_COL[status]
@@ -1130,6 +1138,7 @@ EXPORT_TABLES = {
     "rpt_property": (None, None),
     "rpt_custody": (None, "property"),
     "form_imports": (None, "call"),
+    "call_case_notes": (None, "call"),
     "audit_log": (None, "at"),
 }
 

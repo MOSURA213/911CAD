@@ -62,7 +62,7 @@
   };
 
   // ------------------------------------------------------------------ state
-  const db = { seq: 1, users: [], units: [], calls: [], narrative: [], callUnits: [], persons: [], vehicles: [], usl: [], audit: [], alerts: [], rms: { persons: [], places: [], vehicles: [] }, rpt: { reports: [], offenses: [], persons: [], vehicles: [], supps: [], arrests: [], charges: [], property: [], custody: [] }, counters: { call: 0, case: 0, arrest: 0, property: 0 }, ids: {} };
+  const db = { seq: 1, users: [], units: [], calls: [], narrative: [], callUnits: [], persons: [], vehicles: [], usl: [], audit: [], alerts: [], caseNotes: [], rms: { persons: [], places: [], vehicles: [] }, rpt: { reports: [], offenses: [], persons: [], vehicles: [], supps: [], arrests: [], charges: [], property: [], custody: [] }, counters: { call: 0, case: 0, arrest: 0, property: 0 }, ids: {} };
   const nextId = (t) => (db.ids[t] = (db.ids[t] || 0) + 1);
   let session = null;
 
@@ -142,9 +142,10 @@
       let cu = db.callUnits.find((x) => x.call_id === target && x.unit_id === unit.id && !x.cleared_at);
       if (!cu) {
         const primary = !db.callUnits.some((x) => x.call_id === target && !x.cleared_at);
-        cu = { id: nextId("cu"), call_id: target, unit_id: unit.id, unit_code: unit.unit_code, officer_name: unit.officer_name,
+        cu = { id: nextId("cu"), call_id: target, unit_id: unit.id, unit_code: unit.unit_code, officer_name: unit.officer_name, officer_user_id: unit.officer_user_id,
           is_primary: primary ? 1 : 0, dispatched_at: at, enroute_at: null, onscene_at: null, transport_at: null, at_hospital_at: null, cleared_at: null };
         db.callUnits.push(cu);
+        autoPrimary(call, at);
       }
       if (!cu[TIME[status]]) cu[TIME[status]] = at;
       if (call.status === "PENDING") call.status = "ACTIVE";
@@ -188,8 +189,26 @@
     flushPages();
     return c;
   }
+  // ------------------------------------------------------------------ primary officer / case notes / work queue
+  const OFFICER_ROLES = ["officer", "supervisor", "admin"];
+  const offLabel = (u) => u.full_name + (u.badge ? ` #${u.badge}` : "");
+  function setPrimary(c, uid, how, at = iso()) {
+    if ((c.primary_officer_id || null) === uid) return;
+    const u = uid ? db.users.find((x) => x.id === uid && x.active && OFFICER_ROLES.includes(x.role)) : null;
+    if (uid && !u) throw new E(400, "Pick an active officer.");
+    Object.assign(c, { primary_officer_id: uid, casework_done_at: null, casework_done_by: null });
+    narr(c.id, u ? `Primary officer: ${offLabel(u)} (${how})` : "Primary officer cleared", "SYSTEM", at);
+    touch(c);
+  }
+  function autoPrimary(c, at) {
+    if (c.primary_officer_id) return;
+    const cu = db.callUnits.filter((x) => x.call_id === c.id && x.officer_user_id && OFFICER_ROLES.includes((db.users.find((u) => u.id === x.officer_user_id) || {}).role))
+      .sort((a, b2) => b2.is_primary - a.is_primary || (a.dispatched_at < b2.dispatched_at ? -1 : 1))[0];
+    if (cu) setPrimary(c, cu.officer_user_id, "signed on to the primary unit", at);
+  }
   function closeCall(c, disp, note, at = iso()) {
     if (!REF.dispositions.some((d) => d.code === disp)) throw new E(400, "'disposition' is required.");
+    autoPrimary(c, at);
     for (const u of db.units.filter((x) => x.current_call_id === c.id)) setStatus(u, "AVAILABLE", null, "cleared when call closed", at);
     Object.assign(c, { status: "CLOSED", disposition: disp, closed_at: at, closed_by: sysUser().id });
     if (note) narr(c.id, note, "NOTE", at);
@@ -322,7 +341,8 @@
       const c = u.current_call_id ? getCall(u.current_call_id) : null;
       return { ...u, current_call_number: c && c.call_number, current_call_type: c && c.call_type, current_call_address: c && c.location_address };
     }).sort((a, b2) => (a.status === "OFF_DUTY") - (b2.status === "OFF_DUTY") || a.unit_code.localeCompare(b2.unit_code));
-    return { seq: db.seq, changed: true, calls, units };
+    const my_queue = db.calls.filter((c) => c.status === "CLOSED" && c.primary_officer_id === session.id && !c.casework_done_at).length;
+    return { seq: db.seq, changed: true, calls, units, my_queue };
   });
   R("GET", "/api/calls/search", (b, q) => {
     need("view");
@@ -346,6 +366,7 @@
     rows = rows.sort((a, b2) => (a.received_at < b2.received_at ? 1 : -1));
     const more = rows.length > offset + limit;
     rows = rows.slice(offset, offset + limit).map((c) => ({ ...c,
+      primary_officer: c.primary_officer_id ? db.users.find((u) => u.id === c.primary_officer_id).full_name : null,
       units: [...new Set(db.callUnits.filter((x) => x.call_id === c.id).map((x) => x.unit_code))].join(",") || null }));
     audit("SEARCH", "call", null, { ...q, results: rows.length });
     return { results: rows, limit, offset, more };
@@ -374,6 +395,9 @@
       reports: db.rpt.reports.filter((r) => r.call_id === id).map(({ id: rid, report_number, title, status }) => ({ id: rid, report_number, title, status })),
       arrests: db.rpt.arrests.filter((a) => a.call_id === id).map((a) => { const p = rget("persons", a.rms_person_id); return { id: a.id, arrest_number: a.arrest_number, last_name: p.last_name, first_name: p.first_name }; }),
       alerts: db.alerts.filter((a) => a.call_id === id),
+      primary_officer: c.primary_officer_id ? (() => { const u = db.users.find((x) => x.id === c.primary_officer_id); return { id: u.id, name: offLabel(u) }; })() : null,
+      case_notes: db.caseNotes.filter((n) => n.call_id === id).map((n) => { const u = db.users.find((x) => x.id === n.user_id); return { ...n, full_name: u.full_name, badge: u.badge }; }),
+      casework_done_name: c.casework_done_by ? db.users.find((x) => x.id === c.casework_done_by).full_name : null,
       prior_at_address: c.location_address ? db.calls.filter((x) => x.id !== id && (x.location_address || "").toLowerCase() === c.location_address.toLowerCase())
         .map(({ id: pid, call_number, received_at, call_type, disposition }) => ({ id: pid, call_number, received_at, call_type, disposition })) : [],
     };
@@ -412,6 +436,44 @@
     need("call.close"); const c = getCall(id);
     if (c.status === "CLOSED") throw new E(409, "Call is already closed.");
     closeCall(c, clean(b.disposition, true), clean(b.note)); bump(); audit("CALL_CLOSE", "call", id); return { ok: true };
+  });
+  R("GET", "/api/officers", () => { need("view"); return { officers: db.users.filter((u) => u.active && OFFICER_ROLES.includes(u.role))
+    .map((u) => ({ id: u.id, name: offLabel(u), role: u.role })).sort((a, b2) => a.name.localeCompare(b2.name)) }; });
+  R("POST", "/api/calls/(\\d+)/primary-officer", (b, q, id) => {
+    const c = getCall(id); const uid = b.user_id == null ? null : Number(b.user_id);
+    if (can("call.edit") || can("report.approve")) {
+      if (c.status === "CLOSED" && !can("report.approve")) throw new E(409, "The call is closed. A supervisor must change the primary officer.");
+      setPrimary(c, uid, "set by " + session.username);
+    } else if (uid === session.id && can("report.write")) {
+      if (c.status === "CLOSED") throw new E(409, "The call is closed. Ask a supervisor to make you the primary officer.");
+      setPrimary(c, uid, "taken by the officer");
+    } else throw new E(403, "You can only make yourself the primary officer.");
+    bump(); audit("PRIMARY_OFFICER", "call", id); return { ok: true };
+  });
+  R("POST", "/api/calls/(\\d+)/case-notes", (b, q, id) => {
+    need("report.write"); const c = getCall(id); const text = clean(b.text);
+    if (!text) throw new E(400, "'text' is required.");
+    db.caseNotes.push({ id: nextId("cn"), call_id: id, user_id: session.id, at: iso(), text }); touch(c); bump();
+    audit("CASE_NOTE_ADD", "call", id); return { ok: true };
+  });
+  R("POST", "/api/calls/(\\d+)/casework", (b, q, id) => {
+    const c = getCall(id); const done = !!b.done;
+    if (c.primary_officer_id !== session.id && !can("report.approve")) throw new E(403, "Only the primary officer or a supervisor can do that.");
+    if (done && c.status !== "CLOSED") throw new E(409, "The call is still open. Case notes can be completed once it's closed.");
+    if (done && !db.caseNotes.some((n) => n.call_id === id)) throw new E(400, "Write at least one case note first.");
+    Object.assign(c, { casework_done_at: done ? iso() : null, casework_done_by: done ? session.id : null });
+    narr(id, done ? "Case notes marked complete" : "Case notes reopened", "SYSTEM"); touch(c); bump();
+    audit(done ? "CASEWORK_DONE" : "CASEWORK_REOPEN", "call", id); return { ok: true };
+  });
+  R("GET", "/api/workqueue", (b, q) => {
+    need("view"); const who = q.officer || String(session.id);
+    if (who !== String(session.id) && !can("report.approve")) throw new E(403, "You can see only your own work queue.");
+    const done = q.show === "done";
+    const items = db.calls.filter((c) => c.status === "CLOSED" && c.primary_officer_id && (who === "all" || c.primary_officer_id === Number(who)) && !!c.casework_done_at === done)
+      .map((c) => { const notes = db.caseNotes.filter((n) => n.call_id === c.id); const u = db.users.find((x) => x.id === c.primary_officer_id);
+        return { ...c, officer_name: u.full_name, notes: notes.length, last_note_at: notes.length ? notes[notes.length - 1].at : null }; })
+      .sort((a, b2) => done ? (a.casework_done_at < b2.casework_done_at ? 1 : -1) : (a.closed_at < b2.closed_at ? -1 : 1));
+    return { items };
   });
   R("POST", "/api/calls/(\\d+)/reopen", (b, q, id) => {
     need("call.reopen"); const c = getCall(id);

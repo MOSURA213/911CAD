@@ -59,7 +59,13 @@ def load_call(c, call_id):
         "units": rows_to_list(c.execute("SELECT * FROM call_units WHERE call_id=? ORDER BY dispatched_at, id", (call_id,))),
         "persons": rows_to_list(c.execute("SELECT * FROM call_persons WHERE call_id=? ORDER BY id", (call_id,))),
         "vehicles": rows_to_list(c.execute("SELECT * FROM call_vehicles WHERE call_id=? ORDER BY id", (call_id,))),
+        "case_notes": rows_to_list(c.execute(
+            "SELECT n.at, n.text, u.username, u.full_name, u.badge FROM call_case_notes n JOIN users u ON u.id=n.user_id"
+            " WHERE n.call_id=? ORDER BY n.at, n.id", (call_id,))),
     }
+    po = c.execute("SELECT full_name, badge FROM users WHERE id=?", (call.get("primary_officer_id"),)).fetchone() \
+        if call.get("primary_officer_id") else None
+    rel["primary_officer"] = (po["full_name"] + (f" #{po['badge']}" if po["badge"] else "")) if po else None
     from .rms import call_cautions
     rel["cautions"] = call_cautions(c, call_id)
     return call | rel
@@ -145,6 +151,16 @@ def render_text(rec, agency):
         who = n["username"] or "system"
         txt = n["text"].replace("\n", "\n" + " " * 34)
         w(f"  {local(n['at'])}  {who:<12}{'*' if n['entry_type'] == 'SYSTEM' else ' '} {txt}")
+    w("")
+    w(f"PRIMARY OFFICER: {rec.get('primary_officer') or '-'}"
+      + (f"   (case notes completed {local(rec['casework_done_at'])})" if rec.get("casework_done_at") else ""))
+    if rec.get("case_notes"):
+        w("CASE NOTES")
+        for n in rec["case_notes"]:
+            who = n["full_name"] + (f" #{n['badge']}" if n["badge"] else "")
+            w(f"  {local(n['at'])}  {who}")
+            for line in n["text"].splitlines() or [""]:
+                w(f"      {line}")
     w("")
     w("(* = automatic system entry)")
     w(f"Archived {local(now_iso())} - version {rec['version']}. Source of record: CapitalCAD database.")
