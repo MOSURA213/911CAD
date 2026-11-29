@@ -411,14 +411,14 @@ window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description":
     return c;
   }
   // ------------------------------------------------------------------ primary officer / case notes / work queue
-  const OFFICER_ROLES = ["officer", "supervisor", "admin"];
+  const OFFICER_ROLES = ["officer", "supervisor", "admin", "dispatcher", "records"];  // anyone can be assigned
   const offLabel = (u) => u.full_name + (u.badge ? ` #${u.badge}` : "");
   function setPrimary(c, uid, how, at = iso()) {
     if ((c.primary_officer_id || null) === uid) return;
     const u = uid ? db.users.find((x) => x.id === uid && x.active && OFFICER_ROLES.includes(x.role)) : null;
-    if (uid && !u) throw new E(400, "Pick an active officer.");
+    if (uid && !u) throw new E(400, "Pick an active user.");
     Object.assign(c, { primary_officer_id: uid, casework_done_at: null, casework_done_by: null });
-    narr(c.id, u ? `Primary officer: ${offLabel(u)} (${how})` : "Primary officer cleared", "SYSTEM", at);
+    narr(c.id, u ? `Assigned to ${offLabel(u)} (${how})` : "Assignment cleared", "SYSTEM", at);
     touch(c);
   }
   function autoPrimary(c, at) {
@@ -659,22 +659,27 @@ window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description":
     closeCall(c, clean(b.disposition, true), clean(b.note)); bump(); audit("CALL_CLOSE", "call", id); return { ok: true };
   });
   R("GET", "/api/officers", () => { need("view"); return { officers: db.users.filter((u) => u.active && OFFICER_ROLES.includes(u.role))
-    .map((u) => ({ id: u.id, name: offLabel(u), role: u.role })).sort((a, b2) => a.name.localeCompare(b2.name)) }; });
+    .map((u) => ({ id: u.id, name: offLabel(u), role: u.role }))
+    .sort((a, b2) => (["officer", "supervisor"].includes(b2.role) - ["officer", "supervisor"].includes(a.role)) || a.name.localeCompare(b2.name)) }; });
   R("POST", "/api/calls/(\\d+)/primary-officer", (b, q, id) => {
     const c = getCall(id); const uid = b.user_id == null ? null : Number(b.user_id);
-    if (can("call.edit") || can("report.approve")) {
-      if (c.status === "CLOSED" && !can("report.approve")) throw new E(409, "The call is closed. A supervisor must change the primary officer.");
+    const closed = c.status === "CLOSED";
+    if (can("report.approve")) setPrimary(c, uid, uid === session.id ? "assigned to self" : "set by " + session.username);
+    else if (uid === session.id) {
+      if (closed && c.primary_officer_id) throw new E(409, "This closed call is already assigned. Ask a supervisor to reassign it.");
+      setPrimary(c, uid, "assigned to self");
+    } else if (can("call.edit")) {
+      if (closed) throw new E(409, "The call is closed. A supervisor must change who it's assigned to.");
       setPrimary(c, uid, "set by " + session.username);
-    } else if (uid === session.id && can("report.write")) {
-      if (c.status === "CLOSED") throw new E(409, "The call is closed. Ask a supervisor to make you the primary officer.");
-      setPrimary(c, uid, "taken by the officer");
-    } else throw new E(403, "You can only make yourself the primary officer.");
+    } else throw new E(403, "You can only assign a call to yourself.");
     bump(); audit("PRIMARY_OFFICER", "call", id); return { ok: true };
   });
   R("POST", "/api/calls/(\\d+)/case-notes", (b, q, id) => {
     need("view"); const c = getCall(id); const text = clean(b.text);
     if (!text) throw new E(400, "'text' is required.");
-    db.caseNotes.push({ id: nextId("cn"), call_id: id, user_id: session.id, at: iso(), text, edited_at: null, versions: [] }); touch(c); bump();
+    db.caseNotes.push({ id: nextId("cn"), call_id: id, user_id: session.id, at: iso(), text, edited_at: null, versions: [] }); touch(c);
+    if (!c.primary_officer_id) setPrimary(c, session.id, "wrote a field note");
+    bump();
     audit("CASE_NOTE_ADD", "call", id); return { ok: true };
   });
   R("PUT", "/api/case-notes/(\\d+)", (b, q, id) => {
@@ -906,8 +911,8 @@ window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description":
   const getRep = (id) => { const r = T.reports.find((x) => x.id === id); if (!r) throw new E(404, "Report not found."); return r; };
   const userName = (uid) => { const u = db.users.find((x) => x.id === uid); return u ? u.full_name + (u.badge ? ` #${u.badge}` : "") : null; };
   const ageOn = (dob, when) => { if (!dob) return null; const b = new Date(dob), w = new Date(when || Date.now()); let a = w.getFullYear() - b.getFullYear(); if (w.getMonth() < b.getMonth() || (w.getMonth() === b.getMonth() && w.getDate() < b.getDate())) a--; return a; };
-  const editable = (r) => ["DRAFT", "RETURNED"].includes(r.status) && can("report.write") && (r.author_id === session.id || can("report.approve") || session.role === "records");
-  const mustEdit = (r) => { need("report.write"); if (!["DRAFT", "RETURNED"].includes(r.status)) throw new E(409, "This report has been submitted and is locked. Add a supplement, or ask a supervisor to return it for changes."); if (!editable(r)) throw new E(403, "Only the report's author, records staff or a supervisor can change it."); };
+  const editable = (r) => ["DRAFT", "RETURNED"].includes(r.status) && can("report.write") && r.author_id === session.id;
+  const mustEdit = (r) => { need("report.write"); if (!["DRAFT", "RETURNED"].includes(r.status)) throw new E(409, "This report has been submitted and is locked. Add a supplement, or ask a supervisor to return it for changes."); if (!editable(r)) throw new E(403, "Only the person who started this report can change it."); };
   const vstr = (b, k) => (b[k] === undefined || b[k] === null || String(b[k]).trim() === "" ? null : String(b[k]).trim());
   function validate(r) {
     const offs = T.offenses.filter((o) => o.report_id === r.id && (OFF[o.offense_code] || {}).group === "A");
@@ -981,7 +986,8 @@ window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description":
       .sort((a, b2) => order[a.status] - order[b2.status] || (a.updated_at < b2.updated_at ? 1 : -1))
       .map((r) => ({ ...r, author: userName(r.author_id), offenses: T.offenses.filter((o) => o.report_id === r.id).map((o) => o.offense_code).join(", ") || null })) };
   });
-  R("POST", "/api/reports", (b) => { need("report.write"); const [r, n] = newReport(b, session); audit("REPORT_CREATE", "rpt_reports", r.id); bump(); return { id: r.id, report_number: r.report_number, people_not_linked: n }; });
+  R("POST", "/api/reports", (b) => { need("report.write"); const [r, n] = newReport(b, session);
+    if (r.call_id) { const c = getCall(r.call_id); if (!c.primary_officer_id) setPrimary(c, session.id, "started a report"); } audit("REPORT_CREATE", "rpt_reports", r.id); bump(); return { id: r.id, report_number: r.report_number, people_not_linked: n }; });
   R("GET", "/api/reports/(\\d+)", (b, q, id) => {
     need("report.view");
     const r = getRep(id);
@@ -1512,7 +1518,7 @@ async function refreshAll() {
 // ---------------------------------------------------------------- shell
 function renderShell() {
   const views = [["board", "Board"], ["inactive", "Inactive"]];
-  if (can("report.write") || can("report.approve")) views.push(["queue", "Work queue"]);
+  views.push(["queue", "Work queue"]);
   views.push(["search", "Search"]);
   if (can("rms.view")) views.push(["records", "Records"]);
   if (can("admin") || can("unit.manage")) views.push(["admin", "Admin"]);
@@ -2104,18 +2110,18 @@ function caseNotesBlock(c, d) {
   const po = d.primary_officer;
   const mine = po && po.id === S.me.user.id;
   const canSet = (can("call.edit") && !closed) || can("report.approve");
-  const poRow = h("div", { class: "row" }, h("span", { class: "muted" }, "Primary officer:"),
-    po ? h("strong", {}, po.name) : h("span", { class: "muted" }, "none yet"));
+  const canTake = !mine && (!closed || !po || can("report.approve"));
+  const poRow = h("div", { class: "row" }, h("span", { class: "muted" }, "Assigned to:"),
+    po ? h("strong", {}, po.name) : h("span", { class: "muted" }, "nobody yet"),
+    canTake ? h("button", { class: "small primary no-print", onclick: () =>
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: S.me.user.id }), "Assigned to you") }, "Assign to me") : null);
   if (canSet) {
-    const sel = h("select", { style: "width:auto" }, h("option", { value: "" }, po ? "Change to…" : "Choose officer…"));
+    const sel = h("select", { style: "width:auto" }, h("option", { value: "" }, po ? "Reassign to…" : "Assign to…"));
     officerList().then((list) => sel.append(...list.map((o) => h("option", { value: o.id }, o.name)))).catch(() => {});
     poRow.append(sel, h("button", { class: "small no-print", onclick: () => sel.value &&
-      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: Number(sel.value) }), "Primary officer set") }, "Set"));
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: Number(sel.value) }), "Assigned") }, "Set"));
     if (po) poRow.append(h("button", { class: "small no-print", onclick: () =>
-      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: null }), "Primary officer cleared") }, "clear"));
-  } else if (can("report.write") && !closed && !mine) {
-    poRow.append(h("button", { class: "small no-print", onclick: () =>
-      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: S.me.user.id }), "You're the primary officer") }, "I'm primary"));
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: null }), "Assignment cleared") }, "clear"));
   }
   let status = null;
   if (po && c.casework_done_at) {
@@ -2129,6 +2135,8 @@ function caseNotesBlock(c, d) {
           .then((ok) => ok && act(() => api("POST", `/api/calls/${c.id}/casework`, { done: true }), "Case notes complete")) }, "Mark case notes complete") : null);
   } else if (po) {
     status = h("div", { class: "muted" }, `When this call is closed it goes to ${mine ? "your" : po.name + "'s"} work queue for case notes.`);
+  } else {
+    status = h("div", { class: "muted" }, "Writing a report or field note on this call assigns it to you.");
   }
   const notes = d.case_notes || [];
   const noteEl = (n) => {
@@ -2158,17 +2166,17 @@ function caseNotesBlock(c, d) {
   const list = notes.length ? h("div", { class: "case-notes" }, notes.map(noteEl)) : h("div", { class: "muted" }, "No case notes yet.");
   let form = null;
   if (can("view")) {
-    const ta = h("textarea", { rows: 4, maxlength: 20000, placeholder: "Case note: what you did, who you spoke to, follow-up… (Ctrl+Enter to save)" });
+    const ta = h("textarea", { rows: 4, maxlength: 20000, placeholder: "Field note: what you did, who you spoke to, follow-up… (Ctrl+Enter to save)" });
     const save = () => {
       if (!ta.value.trim()) return;
-      act(() => api("POST", `/api/calls/${c.id}/case-notes`, { text: ta.value }), "Case note saved");
+      act(() => api("POST", `/api/calls/${c.id}/case-notes`, { text: ta.value }), "Field note saved");
     };
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); save(); } });
     form = h("div", { class: "no-print", style: "margin-top:6px" }, ta,
-      h("div", { class: "row", style: "margin-top:4px" }, h("button", { class: "primary", onclick: save }, "Add case note"),
+      h("div", { class: "row", style: "margin-top:4px" }, h("button", { class: "primary", onclick: save }, "Add field note"),
         h("span", { class: "muted" }, "You can edit only your own notes; earlier versions are kept.")));
   }
-  return h("div", {}, h("h3", {}, "Primary officer & case notes"), poRow, status, list, form);
+  return h("div", {}, h("h3", {}, "Assigned to & field notes"), poRow, status, list, form);
 }
 
 function queueView() {
@@ -2178,14 +2186,14 @@ function queueView() {
   const info = h("span", { class: "muted" });
   const offSel = h("select", { style: "width:auto", onchange: (e) => { st.officer = e.target.value; load(); } },
     h("option", { value: String(S.me.user.id) }, "My work queue"),
-    supervisor ? h("option", { value: "all", selected: st.officer === "all" }, "All officers") : null);
+    supervisor ? h("option", { value: "all", selected: st.officer === "all" }, "Everyone") : null);
   if (supervisor) officerList().then((list) => offSel.append(...list.filter((o) => o.id !== S.me.user.id)
     .map((o) => h("option", { value: o.id, selected: st.officer === String(o.id) }, o.name)))).catch(() => {});
   const showSel = h("select", { style: "width:auto", onchange: (e) => { st.show = e.target.value; load(); } },
     h("option", { value: "open", selected: st.show === "open" }, "Waiting for case notes"),
     h("option", { value: "done", selected: st.show === "done" }, "Completed (recent)"));
   const cols = () => ["Call #", "Closed", "Type", "Location", "Disposition", "Case #", "Notes", "Last note"]
-    .concat(st.officer === "all" ? ["Officer"] : []).concat(st.show === "done" ? ["Completed"] : []);
+    .concat(st.officer === "all" ? ["Assigned to"] : []).concat(st.show === "done" ? ["Completed"] : []);
   const thead = h("thead", {});
   async function load() {
     thead.replaceChildren(h("tr", {}, cols().map((t) => h("th", {}, t))));
@@ -2209,8 +2217,8 @@ function queueView() {
   load();
   return h("div", { class: "view" },
     h("div", { class: "row" }, h("h2", { style: "margin:0" }, "Work queue"), info),
-    h("p", { class: "muted" }, "Closed calls where you're the primary officer stay here until you write your case notes and click " +
-      "“Mark case notes complete” on the call."),
+    h("p", { class: "muted" }, "Closed calls assigned to you stay here until you write your notes and click " +
+      "“Mark case notes complete” on the call. Use “Assign to me” on a call, or write a report or field note on an unassigned call, to take it."),
     h("div", { class: "row", style: "margin:8px 0" }, offSel, showSel),
     h("table", {}, thead, tbody));
 }
@@ -2278,7 +2286,7 @@ function inactiveView() {
       sel("range", INACTIVE_RANGES), custom,
       sel("disc", [["", "All departments"], ["POLICE", "Police"], ["FIRE", "Fire"], ["EMS", "EMS"]]),
       typeSel, text),
-    h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Received", "Type", "Location", "Units", "Closed", "Disposition", "Primary officer", "Case #"]
+    h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Received", "Type", "Location", "Units", "Closed", "Disposition", "Assigned to", "Case #"]
       .map((t, i) => h("th", { class: [1, 5, 7, 8].includes(i) ? "hide-sm" : "" }, t)))), tbody),
     h("div", { class: "row", style: "margin-top:8px" }, more));
 }
