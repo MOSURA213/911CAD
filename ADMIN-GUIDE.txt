@@ -1,5 +1,5 @@
 ==============================================================================
- INTERIM CAD - GUIDE FOR THE DISPATCH / CAD ADMINISTRATOR
+ CAPITALCAD - GUIDE FOR THE DISPATCH / CAD ADMINISTRATOR
 ==============================================================================
 
 IT installs and runs the server. The administrator sets up and manages the

@@ -77,7 +77,7 @@ def text_pdf(lines, title, landscape=False, footer="Contains criminal justice in
     objs[catalog - 1] = b"<< /Type /Catalog /Pages %d 0 R >>" % pages_obj
     objs[pages_obj - 1] = (b"<< /Type /Pages /Kids [" + b" ".join(b"%d 0 R" % k for k in kids)
                            + b"] /Count %d >>" % len(kids))
-    info = add(b"<< /Title (" + _enc(title) + b") /Producer (Interim CAD) >>")
+    info = add(b"<< /Title (" + _enc(title) + b") /Producer (CapitalCAD) >>")
 
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = []

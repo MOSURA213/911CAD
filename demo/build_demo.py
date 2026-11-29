@@ -40,7 +40,7 @@ header.top, .officerbar, .view {{
 .view table, .panel > .body {{ overflow-x: auto; }}
 """
 
-page = f"""<title>Interim CAD Demo</title>
+page = f"""<title>CapitalCAD Demo</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="robots" content="noindex, nofollow">
 <style>

@@ -1,4 +1,4 @@
-/* Interim CAD - browser client. No external dependencies. All text is inserted via textContent (no innerHTML). */
+/* CapitalCAD - browser client. No external dependencies. All text is inserted via textContent (no innerHTML). */
 "use strict";
 
 const S = {
@@ -177,7 +177,7 @@ function renderLogin(message) {
     h("button", { class: "primary", type: "submit" }, "Sign in"),
     err);
   app.replaceChildren(h("div", { class: "login" },
-    h("h1", {}, "Interim CAD"),
+    h("h1", {}, "CapitalCAD"),
     h("div", { class: "muted" }, "Authorized users only"),
     form,
     DEMO && DEMO.loginHint ? h("div", { class: "sub" }, DEMO.loginHint.map((line) => h("div", {}, line))) : null,
@@ -310,7 +310,8 @@ function renderShell() {
   const theme = store("cad-theme") || (DEMO ? null : "dark");
   if (theme) document.documentElement.dataset.theme = theme;
   const header = h("header", { class: "top" },
-    h("span", { class: "brand" }, S.me.agency.name, " CAD"),
+    h("span", { class: "brand" }, "CapitalCAD"),
+    h("span", { class: "muted hide-sm" }, S.me.agency.name),
     can("call.create") ? h("button", { class: "primary", onclick: newCallModal, title: "F2" }, "+ New Call (F2)") : null,
     nav,
     h("span", { class: "grow" }),

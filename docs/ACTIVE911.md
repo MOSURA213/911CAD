@@ -42,13 +42,13 @@ smtp_host = smtp.office365.com
 smtp_port = 587
 smtp_security = starttls
 smtp_username = cad-alerts@yourtown.gov
-smtp_password_file = C:\InterimCAD\data\smtp-password.txt
+smtp_password_file = C:\CapitalCAD\data\smtp-password.txt
 from_address = cad-alerts@yourtown.gov
 include_caller = false
 default_city = Montpelier
 ```
 
-   Put the password in its own file (`smtp_password_file`). Make it readable only by Administrators and the CAD service account; the installer's folder permissions already restrict `C:\InterimCAD\data`.
+   Put the password in its own file (`smtp_password_file`). Make it readable only by Administrators and the CAD service account; the installer's folder permissions already restrict `C:\CapitalCAD\data`.
 4. **Tell Active911 support** (support@active911.com) that your CAD sends the **"Cadpage" format** to your alert address. Active911 does not detect the format automatically, and they set up parsing per dispatch center. Their documentation says parsing is refined over roughly the first dozen calls, and until then alerts may show as a general alert.
 5. **Restart the CAD,** then send a test page:
 

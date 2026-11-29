@@ -1,5 +1,5 @@
 ==============================================================================
- INTERIM CAD - INSTALLATION INSTRUCTIONS FOR IT
+ CAPITALCAD - INSTALLATION INSTRUCTIONS FOR IT
 ==============================================================================
 
 WHAT THIS IS
@@ -52,7 +52,7 @@ WHAT YOU NEED BEFORE STARTING
 [ ] UNC path for the call archive (the PD's I: drive location), e.g.
     \\townserver\police\CAD\Calls. Run "net use" on a PD PC to see
     what I: maps to. PD-only permissions.
-[ ] UNC path for the audit mirror, e.g. \\townserver\cjis-audit\InterimCAD.
+[ ] UNC path for the audit mirror, e.g. \\townserver\cjis-audit\CapitalCAD.
     Only IT security / the TAC should be able to modify or delete it.
 [ ] Grant the SERVER'S COMPUTER ACCOUNT (DOMAIN\SERVERNAME$) Modify
     permission on both shares. The CAD runs as NETWORK SERVICE, which uses
@@ -70,7 +70,7 @@ WHAT YOU NEED BEFORE STARTING
 INSTALLATION
 ------------
 1. Copy this folder to the server (any location; the installer copies it to
-   C:\InterimCAD).
+   C:\CapitalCAD).
 
 2. Open PowerShell AS ADMINISTRATOR in this folder and run (use your ranges):
 
@@ -78,20 +78,20 @@ INSTALLATION
      .\scripts\install-server.ps1 -AllowedSubnets 10.20.30.0/24,10.20.31.0/24,172.16.50.0/24
 
    The installer:
-     - copies the program to C:\InterimCAD
+     - copies the program to C:\CapitalCAD
      - removes inherited permissions; only Administrators, SYSTEM and
        NETWORK SERVICE can access the folder
-     - creates C:\InterimCAD\config.ini with your allowed networks
+     - creates C:\CapitalCAD\config.ini with your allowed networks
      - adds a firewall rule: TCP 8443 inbound ONLY from those ranges,
        Domain/Private profiles
-     - registers a startup scheduled task "InterimCAD" running as
+     - registers a startup scheduled task "CapitalCAD" running as
        NETWORK SERVICE that restarts automatically if it stops
 
    NOTE: the installer was written for Windows but has NOT yet been run on a
    Windows machine. Try it on a test PC first. Each step prints what it did;
    any step can also be done by hand (docs\INSTALL_WINDOWS.md describes each).
 
-3. Certificate: copy tls.crt and tls.key to C:\InterimCAD\data\
+3. Certificate: copy tls.crt and tls.key to C:\CapitalCAD\data\
    Self-signed alternative (OpenSSL, e.g. from Git for Windows; change the
    name and IP):
      openssl req -x509 -newkey rsa:3072 -sha256 -days 825 -nodes ^
@@ -99,13 +99,13 @@ INSTALLATION
        -addext "subjectAltName=DNS:cad.mpd.local,IP:10.20.30.5"
    then deploy tls.crt (NOT the key) to client PCs' Trusted Root store by GPO.
 
-4. Edit C:\InterimCAD\config.ini (Notepad, as Administrator):
+4. Edit C:\CapitalCAD\config.ini (Notepad, as Administrator):
      [agency]  name = ...            ori = ...
      [archive] dir = \\townserver\police\CAD\Calls
-     [audit]   mirror_dir = \\townserver\cjis-audit\InterimCAD
+     [audit]   mirror_dir = \\townserver\cjis-audit\CapitalCAD
    Leave db_path on the local disk. Do NOT put the live database on a share.
 
-5. In PowerShell, in C:\InterimCAD:
+5. In PowerShell, in C:\CapitalCAD:
      py manage.py set-next-number call NNNN     (NNNN = Valcour's last + 1)
      py manage.py create-admin <username>       (the department's admin)
 
@@ -116,10 +116,10 @@ INSTALLATION
 
 6. Verify, then start:
      py manage.py check                          (fix anything marked FAIL)
-     Start-ScheduledTask -TaskName InterimCAD
-     Get-Content C:\InterimCAD\data\logs\server.log -Tail 20
+     Start-ScheduledTask -TaskName CapitalCAD
+     Get-Content C:\CapitalCAD\data\logs\server.log -Tail 20
 
-   The log should say: "Interim CAD running at https://...:8443/"
+   The log should say: "CapitalCAD running at https://...:8443/"
 
    "check" runs as YOUR account. To confirm the SERVICE can write to the
    shares, watch for files appearing in the archive and audit-mirror folders
@@ -159,16 +159,16 @@ GO-LIVE CHECKS (do all, keep a copy)
 [ ] A non-PD town user cannot open the archive or audit-mirror folders.
 [ ] Active911: "test-alert fire" and "test-alert ems" arrive on crews' phones;
     a test Fire call dispatched to an engine pages within ~10 seconds.
-[ ] RESTORE TEST: copy a file from C:\InterimCAD\data\backups to a spare PC
+[ ] RESTORE TEST: copy a file from C:\CapitalCAD\data\backups to a spare PC
     and start the CAD from it.
 
 
 DAY-TO-DAY OPERATIONS
 ---------------------
-Start / stop        Start-ScheduledTask InterimCAD / Stop-ScheduledTask InterimCAD
-Log                 C:\InterimCAD\data\logs\server.log
-Live database       C:\InterimCAD\data\cad.sqlite3
-Backups             C:\InterimCAD\data\backups  (hourly, last 96 kept).
+Start / stop        Start-ScheduledTask CapitalCAD / Stop-ScheduledTask CapitalCAD
+Log                 C:\CapitalCAD\data\logs\server.log
+Live database       C:\CapitalCAD\data\cad.sqlite3
+Backups             C:\CapitalCAD\data\backups  (hourly, last 96 kept).
                     ALSO copy these off the server daily to encrypted,
                     agency-controlled storage.
 Manual backup       py manage.py backup

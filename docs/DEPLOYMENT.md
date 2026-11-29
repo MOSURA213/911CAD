@@ -14,7 +14,7 @@ The goal is a working dispatch board within an hour, on hardware you already hav
 
 **Windows**
 1. Install Python 3.12+ from python.org and check **"Add python.exe to PATH"**.
-2. Copy this folder to, for example, `C:\InterimCAD`.
+2. Copy this folder to, for example, `C:\CapitalCAD`.
 3. `copy config.example.ini config.ini`, then edit `config.ini` in Notepad.
 4. Open Command Prompt in the folder and run `py manage.py create-admin <yourname>`.
 5. Double-click `start-cad.bat`.
@@ -22,27 +22,27 @@ The goal is a working dispatch board within an hour, on hardware you already hav
 
 **Linux**
 ```bash
-sudo useradd --system --home /opt/interim-cad cad
-sudo cp -r . /opt/interim-cad && sudo chown -R cad: /opt/interim-cad
-cd /opt/interim-cad && sudo -u cad cp config.example.ini config.ini   # edit it
+sudo useradd --system --home /opt/capitalcad cad
+sudo cp -r . /opt/capitalcad && sudo chown -R cad: /opt/capitalcad
+cd /opt/capitalcad && sudo -u cad cp config.example.ini config.ini   # edit it
 sudo -u cad python3 manage.py create-admin yourname
 ```
-A systemd unit file, `/etc/systemd/system/interim-cad.service`:
+A systemd unit file, `/etc/systemd/system/capitalcad.service`:
 ```ini
 [Unit]
-Description=Interim CAD
+Description=CapitalCAD
 After=network.target
 [Service]
 User=cad
-WorkingDirectory=/opt/interim-cad
+WorkingDirectory=/opt/capitalcad
 ExecStart=/usr/bin/python3 manage.py serve
 Restart=always
 [Install]
 WantedBy=multi-user.target
 ```
-`sudo systemctl enable --now interim-cad`
+`sudo systemctl enable --now capitalcad`
 
-**Windows as a service (so it survives reboots and logoffs):** use NSSM (`nssm install InterimCAD "C:\Python312\python.exe" "C:\InterimCAD\manage.py serve"`, with the app directory set to `C:\InterimCAD`). Alternatively, use Task Scheduler with "Run whether user is logged on or not" and "At startup".
+**Windows as a service (so it survives reboots and logoffs):** use NSSM (`nssm install CapitalCAD "C:\Python312\python.exe" "C:\CapitalCAD\manage.py serve"`, with the app directory set to `C:\CapitalCAD`). Alternatively, use Task Scheduler with "Run whether user is logged on or not" and "At startup".
 
 ## 3. TLS (encrypt traffic)
 

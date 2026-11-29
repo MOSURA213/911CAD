@@ -1,16 +1,16 @@
 <#
 .SYNOPSIS
-  Installs Interim CAD on a Windows server/PC as a locked-down background task.
+  Installs CapitalCAD on a Windows server/PC as a locked-down background task.
 
 .DESCRIPTION
-  - Copies the application to $InstallDir (default C:\InterimCAD)
+  - Copies the application to $InstallDir (default C:\CapitalCAD)
   - Locks down folder permissions: only Administrators, SYSTEM and the NETWORK SERVICE account
     (which runs the CAD) can access it; ordinary users on this PC cannot read the database
   - Creates config.ini with your allowed networks
   - Adds a Windows Firewall rule allowing the CAD port ONLY from your PD subnets
   - Registers a startup task that runs the CAD as NETWORK SERVICE (least privilege) and restarts it on failure
 
-  Run from an elevated PowerShell prompt in the extracted InterimCAD folder:
+  Run from an elevated PowerShell prompt in the extracted CapitalCAD folder:
     Set-ExecutionPolicy -Scope Process Bypass
     .\scripts\install-server.ps1 -AllowedSubnets 10.20.30.0/24,10.20.31.0/24
 
@@ -22,14 +22,14 @@
 #Requires -RunAsAdministrator
 param(
     [Parameter(Mandatory = $true)][string[]]$AllowedSubnets,
-    [string]$InstallDir = "C:\InterimCAD",
+    [string]$InstallDir = "C:\CapitalCAD",
     [int]$Port = 8443,
-    [string]$TaskName = "InterimCAD"
+    [string]$TaskName = "CapitalCAD"
 )
 $ErrorActionPreference = "Stop"
 $Source = Split-Path -Parent $PSScriptRoot
 
-Write-Host "== Interim CAD installer ==" -ForegroundColor Cyan
+Write-Host "== CapitalCAD installer ==" -ForegroundColor Cyan
 
 # --- 1. Python (must be installed for ALL users so the service account can run it) --------------
 $python = $null
@@ -80,8 +80,8 @@ if (-not (Test-Path $cfg)) {
 Write-Host "Permissions set: only Administrators, SYSTEM and NETWORK SERVICE can access $InstallDir."
 
 # --- 5. Firewall: only from PD subnets, only on domain/private networks -----------------------------
-Get-NetFirewallRule -DisplayName "Interim CAD (HTTPS)" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-New-NetFirewallRule -DisplayName "Interim CAD (HTTPS)" -Direction Inbound -Protocol TCP -LocalPort $Port `
+Get-NetFirewallRule -DisplayName "CapitalCAD (HTTPS)" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+New-NetFirewallRule -DisplayName "CapitalCAD (HTTPS)" -Direction Inbound -Protocol TCP -LocalPort $Port `
     -RemoteAddress $AllowedSubnets -Action Allow -Profile Domain, Private | Out-Null
 Write-Host "Firewall: TCP $Port allowed only from $($AllowedSubnets -join ', ')."
 
@@ -94,7 +94,7 @@ $principal = New-ScheduledTaskPrincipal -UserId $netSvc -LogonType ServiceAccoun
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 `
     -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal `
-    -Settings $settings -Description "Interim CAD server" -Force | Out-Null
+    -Settings $settings -Description "CapitalCAD server" -Force | Out-Null
 Write-Host "Startup task '$TaskName' registered (runs as NETWORK SERVICE, restarts on failure)."
 
 # --- 7. Next steps ----------------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-# Interim CAD
+# CapitalCAD
 
 A self-hosted computer-aided dispatch and call-logging system that keeps a police department running while its state or vendor CAD/RMS is offline. It also preserves every record so the data can be imported into the restored system or a replacement.
 

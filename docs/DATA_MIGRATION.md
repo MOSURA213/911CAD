@@ -1,6 +1,6 @@
 # Getting the data back into Valcour (or a replacement)
 
-The interim CAD is designed so **nothing is lost**. When the permanent system is available, an export gives the vendor or state everything they need to load the outage-period records.
+CapitalCAD is designed so **nothing is lost**. When the permanent system is available, an export gives the vendor or state everything they need to load the outage-period records.
 
 ## Producing the export
 
@@ -28,7 +28,7 @@ Each export is itself recorded in the audit log.
 
 ## Recommended migration process
 
-1. **Freeze**: pick a cutover time. Close or clear all open calls in the interim CAD, or note which ones carry over.
+1. **Freeze**: pick a cutover time. Close or clear all open calls in CapitalCAD, or note which ones carry over.
 2. **Export** everything (no date range) and make a final `manage.py backup`.
 3. **Map codes**: give the vendor `call_types.csv` and `dispositions.csv` so they can map your interim codes to the permanent system's codes. Using the same codes as Valcour in the Admin tab from day one makes this trivial; ask a supervisor who knows the Valcour code table to set them.
 4. **Number collisions**: call numbers default to the department's format, `26MPD0001`. Valcour has already issued `26MPD` numbers this year, so **before the first interim call**, find the last call number Valcour issued and continue after it:

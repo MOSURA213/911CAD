@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interim CAD management commands.
+"""CapitalCAD management commands.
 
   python manage.py serve                       Run the server
   python manage.py create-admin USERNAME       Create an administrator (prompts for password)
@@ -53,7 +53,7 @@ def ask(question, default=""):
 
 def setup_single_pc(config_path):
     """Guided setup: config for this computer only, first administrator, starting call number."""
-    print("\n=== Interim CAD setup (this computer only) ===\n")
+    print("\n=== CapitalCAD setup (this computer only) ===\n")
     if os.path.exists(config_path):
         print(f"A configuration already exists at {config_path}.")
         if ask("Keep it and only add an administrator / call number? (y/n)", "y").lower() != "y":
@@ -131,7 +131,7 @@ def run_checks(cfg, app):
         results.append(level)
         print(f"  [{level}] {item}" + (f" - {detail}" if detail else ""))
 
-    print("\nInterim CAD configuration check\n")
+    print("\nCapitalCAD configuration check\n")
     local = is_local_only(cfg)
     res("PASS", "Mode", "single computer (127.0.0.1 only)" if local else f"network, listening on {cfg.get('server', 'host')}:{cfg.get('server', 'port')}")
     cert, key = cfg.path_of("server", "tls_cert"), cfg.path_of("server", "tls_key")
@@ -204,7 +204,7 @@ def run_checks(cfg, app):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Interim CAD management")
+    ap = argparse.ArgumentParser(description="CapitalCAD management")
     ap.add_argument("--config", default=os.path.join(HERE, "config.ini"))
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("serve")

@@ -139,7 +139,7 @@ def render_text(rec, agency):
         w(f"  {local(n['at'])}  {who:<12}{'*' if n['entry_type'] == 'SYSTEM' else ' '} {txt}")
     w("")
     w("(* = automatic system entry)")
-    w(f"Archived {local(now_iso())} - version {rec['version']}. Source of record: Interim CAD database.")
+    w(f"Archived {local(now_iso())} - version {rec['version']}. Source of record: CapitalCAD database.")
     return "\r\n".join(L) + "\r\n"
 
 
@@ -176,7 +176,7 @@ def daily_pdf(app, day, rows):
         by_type[k["call_type"]] = by_type.get(k["call_type"], 0) + 1
     if by_type:
         lines += ["", "CALLS BY TYPE: " + "   ".join(f"{t} {n}" for t, n in sorted(by_type.items(), key=lambda x: -x[1]))]
-    lines += ["", f"Generated {local(now_iso())} from the Interim CAD database (source of record)."]
+    lines += ["", f"Generated {local(now_iso())} from the CapitalCAD database (source of record)."]
     return text_pdf(lines, f"{agency} - Daily Call Log - {date_label}", landscape=True)
 
 

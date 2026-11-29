@@ -127,7 +127,7 @@ class Alerter:
             body = "\n".join([
                 "CALL: TEST ALERT - DISREGARD", "ADDR: TEST", f"CITY: {self.default_city or 'TEST'}",
                 "ID: TEST", "PRI: P5", f"DATE: {now:%m/%d/%Y}", f"TIME: {now:%H:%M:%S}", "UNIT: TEST",
-                "INFO: Test message from the Interim CAD. No response needed."])
+                "INFO: Test message from the CapitalCAD. No response needed."])
             return "CAD TEST ALERT - DISREGARD", body
         k = c.execute("SELECT * FROM calls WHERE id=?", (call_id,)).fetchone()
         ct = c.execute("SELECT description FROM call_types WHERE agency_id=? AND code=?",

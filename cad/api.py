@@ -312,7 +312,7 @@ def mfa_begin(req):
     secret = auth.new_totp_secret()
     with req.app.db.tx() as c:
         c.execute("UPDATE users SET totp_pending=? WHERE id=?", (secret, req.user["id"]))
-    issuer = req.app.config.get("agency", "name") + " CAD"
+    issuer = "CapitalCAD"
     return {"secret": secret, "uri": auth.totp_uri(secret, req.user["username"], issuer)}
 
 
@@ -1125,10 +1125,10 @@ def build_export(app, date_from=None, date_to=None):
     return tables
 
 
-EXPORT_README = """Interim CAD data export
+EXPORT_README = """CapitalCAD data export
 =======================
 
-This package contains every record in the interim CAD for the selected range.
+This package contains every record in CapitalCAD for the selected range.
 
 Files
 -----
@@ -1239,7 +1239,7 @@ def make_export_zip(app, date_from=None, date_to=None):
         })
     doc = {
         "export_meta": {
-            "generated_at": now_iso(), "system": "interim-cad", "system_version": __version__,
+            "generated_at": now_iso(), "system": "capitalcad", "system_version": __version__,
             "schema_version": SCHEMA_VERSION, "agency": app.config.get("agency", "name"),
             "ori": app.config.get("agency", "ori"), "range": {"from": date_from, "to": date_to},
             "record_counts": {t: len(v) for t, v in tables.items()},

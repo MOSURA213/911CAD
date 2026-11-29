@@ -140,7 +140,7 @@ class Req:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "InterimCAD"
+    server_version = "CapitalCAD"
     sys_version = ""
     app: App = None  # set by make_server
     timeout = 60  # drop idle/slow connections
@@ -382,7 +382,7 @@ def serve(config_path, open_browser=False):
         log.warning("TLS is NOT configured. Use only on a trusted, isolated network, and configure tls_cert/tls_key.")
     host = config.get("server", "host")
     url = f"{scheme}://{'localhost' if host in ('0.0.0.0', '127.0.0.1', '::1') else host}:{httpd.server_address[1]}/"
-    log.info("Interim CAD running at %s  (keep this window open; close it to stop the CAD)", url)
+    log.info("CapitalCAD running at %s  (keep this window open; close it to stop the CAD)", url)
     if open_browser:
         import webbrowser
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()

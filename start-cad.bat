@@ -1,5 +1,5 @@
 @echo off
-REM Starts the Interim CAD and opens it in your browser. Keep this window open while using the CAD.
+REM Starts the CapitalCAD and opens it in your browser. Keep this window open while using the CAD.
 cd /d "%~dp0"
 if not exist config.ini (
   echo First run: starting guided setup...

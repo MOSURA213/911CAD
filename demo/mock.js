@@ -1,4 +1,4 @@
-/* Browser-only stand-in for the Interim CAD server, used by the public demo page.
+/* Browser-only stand-in for the CapitalCAD server, used by the public demo page.
    Fictional agency and data only. Everything lives in memory and resets on reload. */
 "use strict";
 (function () {

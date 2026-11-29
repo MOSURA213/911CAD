@@ -39,28 +39,28 @@ openssl req -x509 -newkey rsa:3072 -sha256 -days 825 -nodes -keyout tls.key -out
 Then deploy `tls.crt` (**not** the key) to every client PC's *Trusted Root Certification Authorities* store, using Group Policy or the `certlm.msc` console. Keep `tls.key` secret: it goes only on the server.
 
 ### A4. Run the installer
-Copy the InterimCAD folder to the server. Open **PowerShell as Administrator** in that folder and run:
+Copy the CapitalCAD folder to the server. Open **PowerShell as Administrator** in that folder and run:
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\install-server.ps1 -AllowedSubnets 10.20.30.0/24,10.20.31.0/24,172.16.50.0/24
 ```
 Replace the subnets with **your dispatch, PD desk and MDT-VPN address ranges** (IT will know them). The script:
-- installs to `C:\InterimCAD` and locks the folder so ordinary Windows users on the server can't read the database;
+- installs to `C:\CapitalCAD` and locks the folder so ordinary Windows users on the server can't read the database;
 - writes `config.ini` with your allowed networks (the CAD refuses connections from anywhere else);
 - adds a firewall rule opening port 8443 **only** to those subnets;
 - registers a startup task that runs the CAD under the low-privilege NETWORK SERVICE account and restarts it if it stops.
 
 Then:
-1. Copy `tls.crt` and `tls.key` into `C:\InterimCAD\data\`.
-2. Edit `C:\InterimCAD\config.ini`: agency name, ORI, and optionally `[archive] dir` and `[audit] mirror_dir` (use `\\server\share` paths, not drive letters, and grant the **server's computer account**, `DOMAIN\SERVERNAME$`, write access to those shares).
+1. Copy `tls.crt` and `tls.key` into `C:\CapitalCAD\data\`.
+2. Edit `C:\CapitalCAD\config.ini`: agency name, ORI, and optionally `[archive] dir` and `[audit] mirror_dir` (use `\\server\share` paths, not drive letters, and grant the **server's computer account**, `DOMAIN\SERVERNAME$`, write access to those shares).
 3. Set call numbering to continue after Valcour's last number: `py manage.py set-next-number call NNNN`
 4. Create your admin account: `py manage.py create-admin yourname`
-5. Start it: `Start-ScheduledTask -TaskName InterimCAD`, then check `C:\InterimCAD\data\logs\server.log`.
+5. Start it: `Start-ScheduledTask -TaskName CapitalCAD`, then check `C:\CapitalCAD\data\logs\server.log`.
 
 ### A5. Copies off the server
 - [ ] `[audit] mirror_dir` points to a share that **only IT security / the TAC** can modify. That way not even the CAD server's admins can quietly alter the audit trail.
 - [ ] `[archive] dir` points to a **PD-only** share. Not a town-wide drive.
-- [ ] Daily: copy `C:\InterimCAD\data\backups` to an encrypted, agency-controlled location.
+- [ ] Daily: copy `C:\CapitalCAD\data\backups` to an encrypted, agency-controlled location.
 
 ---
 
@@ -103,4 +103,4 @@ Then:
 - [ ] Your TAC has reviewed docs/SECURITY_CJIS.md, and the CSO has been notified or has approved.
 
 ## Updating later
-Stop the task (`Stop-ScheduledTask InterimCAD`) and run `py manage.py backup`. Copy the new `cad\` and `static\` folders over the old ones, then start the task again. Your `config.ini` and `data\` stay as they are.
+Stop the task (`Stop-ScheduledTask CapitalCAD`) and run `py manage.py backup`. Copy the new `cad\` and `static\` folders over the old ones, then start the task again. Your `config.ini` and `data\` stay as they are.

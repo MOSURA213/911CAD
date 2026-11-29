@@ -9,7 +9,7 @@ In this mode the CAD runs on your computer and **only your computer can open it*
 - **Mac:** go to python.org, choose Downloads, and run the macOS installer.
 
 ## 2. Get the CAD files
-On GitHub, open the repository, switch to the branch `claude/vibrant-pasteur-3qg06w`, and choose **Code**, then **Download ZIP**. Unzip it somewhere permanent, for example `C:\InterimCAD` or `Documents/InterimCAD`.
+On GitHub, open the repository, switch to the branch `claude/vibrant-pasteur-3qg06w`, and choose **Code**, then **Download ZIP**. Unzip it somewhere permanent, for example `C:\CapitalCAD` or `Documents/CapitalCAD`.
 
 ## 3. Start it (it sets itself up the first time)
 - **Windows:** double-click `start-cad.bat`.
