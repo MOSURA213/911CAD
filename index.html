@@ -180,6 +180,10 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .picker details summary { cursor: pointer; color: var(--accent); margin-top: 6px; }
 .pre { white-space: pre-wrap; word-break: break-word; }
 .scroll-x { overflow-x: auto; }
+.count-badge:not(:empty) { margin-left: 6px; background: var(--danger); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; font-weight: 700; }
+.case-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.case-note { border-left: 3px solid var(--accent); padding: 4px 8px; background: var(--panel2); border-radius: 4px; }
+.pre { white-space: pre-wrap; word-break: break-word; }
 
 
 /* Demo page: follow the viewer's light/dark setting when no explicit choice is made. */
@@ -278,7 +282,7 @@ window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description":
   };
 
   // ------------------------------------------------------------------ state
-  const db = { seq: 1, users: [], units: [], calls: [], narrative: [], callUnits: [], persons: [], vehicles: [], usl: [], audit: [], alerts: [], rms: { persons: [], places: [], vehicles: [] }, rpt: { reports: [], offenses: [], persons: [], vehicles: [], supps: [], arrests: [], charges: [], property: [], custody: [] }, counters: { call: 0, case: 0, arrest: 0, property: 0 }, ids: {} };
+  const db = { seq: 1, users: [], units: [], calls: [], narrative: [], callUnits: [], persons: [], vehicles: [], usl: [], audit: [], alerts: [], caseNotes: [], rms: { persons: [], places: [], vehicles: [] }, rpt: { reports: [], offenses: [], persons: [], vehicles: [], supps: [], arrests: [], charges: [], property: [], custody: [] }, counters: { call: 0, case: 0, arrest: 0, property: 0 }, ids: {} };
   const nextId = (t) => (db.ids[t] = (db.ids[t] || 0) + 1);
   let session = null;
 
@@ -358,9 +362,10 @@ window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description":
       let cu = db.callUnits.find((x) => x.call_id === target && x.unit_id === unit.id && !x.cleared_at);
       if (!cu) {
         const primary = !db.callUnits.some((x) => x.call_id === target && !x.cleared_at);
-        cu = { id: nextId("cu"), call_id: target, unit_id: unit.id, unit_code: unit.unit_code, officer_name: unit.officer_name,
+        cu = { id: nextId("cu"), call_id: target, unit_id: unit.id, unit_code: unit.unit_code, officer_name: unit.officer_name, officer_user_id: unit.officer_user_id,
           is_primary: primary ? 1 : 0, dispatched_at: at, enroute_at: null, onscene_at: null, transport_at: null, at_hospital_at: null, cleared_at: null };
         db.callUnits.push(cu);
+        autoPrimary(call, at);
       }
       if (!cu[TIME[status]]) cu[TIME[status]] = at;
       if (call.status === "PENDING") call.status = "ACTIVE";
@@ -404,8 +409,26 @@ window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description":
     flushPages();
     return c;
   }
+  // ------------------------------------------------------------------ primary officer / case notes / work queue
+  const OFFICER_ROLES = ["officer", "supervisor", "admin"];
+  const offLabel = (u) => u.full_name + (u.badge ? ` #${u.badge}` : "");
+  function setPrimary(c, uid, how, at = iso()) {
+    if ((c.primary_officer_id || null) === uid) return;
+    const u = uid ? db.users.find((x) => x.id === uid && x.active && OFFICER_ROLES.includes(x.role)) : null;
+    if (uid && !u) throw new E(400, "Pick an active officer.");
+    Object.assign(c, { primary_officer_id: uid, casework_done_at: null, casework_done_by: null });
+    narr(c.id, u ? `Primary officer: ${offLabel(u)} (${how})` : "Primary officer cleared", "SYSTEM", at);
+    touch(c);
+  }
+  function autoPrimary(c, at) {
+    if (c.primary_officer_id) return;
+    const cu = db.callUnits.filter((x) => x.call_id === c.id && x.officer_user_id && OFFICER_ROLES.includes((db.users.find((u) => u.id === x.officer_user_id) || {}).role))
+      .sort((a, b2) => b2.is_primary - a.is_primary || (a.dispatched_at < b2.dispatched_at ? -1 : 1))[0];
+    if (cu) setPrimary(c, cu.officer_user_id, "signed on to the primary unit", at);
+  }
   function closeCall(c, disp, note, at = iso()) {
     if (!REF.dispositions.some((d) => d.code === disp)) throw new E(400, "'disposition' is required.");
+    autoPrimary(c, at);
     for (const u of db.units.filter((x) => x.current_call_id === c.id)) setStatus(u, "AVAILABLE", null, "cleared when call closed", at);
     Object.assign(c, { status: "CLOSED", disposition: disp, closed_at: at, closed_by: sysUser().id });
     if (note) narr(c.id, note, "NOTE", at);
@@ -538,7 +561,8 @@ window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description":
       const c = u.current_call_id ? getCall(u.current_call_id) : null;
       return { ...u, current_call_number: c && c.call_number, current_call_type: c && c.call_type, current_call_address: c && c.location_address };
     }).sort((a, b2) => (a.status === "OFF_DUTY") - (b2.status === "OFF_DUTY") || a.unit_code.localeCompare(b2.unit_code));
-    return { seq: db.seq, changed: true, calls, units };
+    const my_queue = db.calls.filter((c) => c.status === "CLOSED" && c.primary_officer_id === session.id && !c.casework_done_at).length;
+    return { seq: db.seq, changed: true, calls, units, my_queue };
   });
   R("GET", "/api/calls/search", (b, q) => {
     need("view");
@@ -562,6 +586,7 @@ window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description":
     rows = rows.sort((a, b2) => (a.received_at < b2.received_at ? 1 : -1));
     const more = rows.length > offset + limit;
     rows = rows.slice(offset, offset + limit).map((c) => ({ ...c,
+      primary_officer: c.primary_officer_id ? db.users.find((u) => u.id === c.primary_officer_id).full_name : null,
       units: [...new Set(db.callUnits.filter((x) => x.call_id === c.id).map((x) => x.unit_code))].join(",") || null }));
     audit("SEARCH", "call", null, { ...q, results: rows.length });
     return { results: rows, limit, offset, more };
@@ -590,6 +615,9 @@ window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description":
       reports: db.rpt.reports.filter((r) => r.call_id === id).map(({ id: rid, report_number, title, status }) => ({ id: rid, report_number, title, status })),
       arrests: db.rpt.arrests.filter((a) => a.call_id === id).map((a) => { const p = rget("persons", a.rms_person_id); return { id: a.id, arrest_number: a.arrest_number, last_name: p.last_name, first_name: p.first_name }; }),
       alerts: db.alerts.filter((a) => a.call_id === id),
+      primary_officer: c.primary_officer_id ? (() => { const u = db.users.find((x) => x.id === c.primary_officer_id); return { id: u.id, name: offLabel(u) }; })() : null,
+      case_notes: db.caseNotes.filter((n) => n.call_id === id).map((n) => { const u = db.users.find((x) => x.id === n.user_id); return { ...n, full_name: u.full_name, badge: u.badge }; }),
+      casework_done_name: c.casework_done_by ? db.users.find((x) => x.id === c.casework_done_by).full_name : null,
       prior_at_address: c.location_address ? db.calls.filter((x) => x.id !== id && (x.location_address || "").toLowerCase() === c.location_address.toLowerCase())
         .map(({ id: pid, call_number, received_at, call_type, disposition }) => ({ id: pid, call_number, received_at, call_type, disposition })) : [],
     };
@@ -628,6 +656,44 @@ window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description":
     need("call.close"); const c = getCall(id);
     if (c.status === "CLOSED") throw new E(409, "Call is already closed.");
     closeCall(c, clean(b.disposition, true), clean(b.note)); bump(); audit("CALL_CLOSE", "call", id); return { ok: true };
+  });
+  R("GET", "/api/officers", () => { need("view"); return { officers: db.users.filter((u) => u.active && OFFICER_ROLES.includes(u.role))
+    .map((u) => ({ id: u.id, name: offLabel(u), role: u.role })).sort((a, b2) => a.name.localeCompare(b2.name)) }; });
+  R("POST", "/api/calls/(\\d+)/primary-officer", (b, q, id) => {
+    const c = getCall(id); const uid = b.user_id == null ? null : Number(b.user_id);
+    if (can("call.edit") || can("report.approve")) {
+      if (c.status === "CLOSED" && !can("report.approve")) throw new E(409, "The call is closed. A supervisor must change the primary officer.");
+      setPrimary(c, uid, "set by " + session.username);
+    } else if (uid === session.id && can("report.write")) {
+      if (c.status === "CLOSED") throw new E(409, "The call is closed. Ask a supervisor to make you the primary officer.");
+      setPrimary(c, uid, "taken by the officer");
+    } else throw new E(403, "You can only make yourself the primary officer.");
+    bump(); audit("PRIMARY_OFFICER", "call", id); return { ok: true };
+  });
+  R("POST", "/api/calls/(\\d+)/case-notes", (b, q, id) => {
+    need("report.write"); const c = getCall(id); const text = clean(b.text);
+    if (!text) throw new E(400, "'text' is required.");
+    db.caseNotes.push({ id: nextId("cn"), call_id: id, user_id: session.id, at: iso(), text }); touch(c); bump();
+    audit("CASE_NOTE_ADD", "call", id); return { ok: true };
+  });
+  R("POST", "/api/calls/(\\d+)/casework", (b, q, id) => {
+    const c = getCall(id); const done = !!b.done;
+    if (c.primary_officer_id !== session.id && !can("report.approve")) throw new E(403, "Only the primary officer or a supervisor can do that.");
+    if (done && c.status !== "CLOSED") throw new E(409, "The call is still open. Case notes can be completed once it's closed.");
+    if (done && !db.caseNotes.some((n) => n.call_id === id)) throw new E(400, "Write at least one case note first.");
+    Object.assign(c, { casework_done_at: done ? iso() : null, casework_done_by: done ? session.id : null });
+    narr(id, done ? "Case notes marked complete" : "Case notes reopened", "SYSTEM"); touch(c); bump();
+    audit(done ? "CASEWORK_DONE" : "CASEWORK_REOPEN", "call", id); return { ok: true };
+  });
+  R("GET", "/api/workqueue", (b, q) => {
+    need("view"); const who = q.officer || String(session.id);
+    if (who !== String(session.id) && !can("report.approve")) throw new E(403, "You can see only your own work queue.");
+    const done = q.show === "done";
+    const items = db.calls.filter((c) => c.status === "CLOSED" && c.primary_officer_id && (who === "all" || c.primary_officer_id === Number(who)) && !!c.casework_done_at === done)
+      .map((c) => { const notes = db.caseNotes.filter((n) => n.call_id === c.id); const u = db.users.find((x) => x.id === c.primary_officer_id);
+        return { ...c, officer_name: u.full_name, notes: notes.length, last_note_at: notes.length ? notes[notes.length - 1].at : null }; })
+      .sort((a, b2) => done ? (a.casework_done_at < b2.casework_done_at ? 1 : -1) : (a.closed_at < b2.closed_at ? -1 : 1));
+    return { items };
   });
   R("POST", "/api/calls/(\\d+)/reopen", (b, q, id) => {
     need("call.reopen"); const c = getCall(id);
@@ -1403,9 +1469,19 @@ async function refreshBoard(background = false) {
   const r = await api("GET", "/api/board" + (S.seq !== null ? `?since=${S.seq}` : ""), undefined, { background });
   if (r.changed === false) return;
   S.seq = r.seq;
+  const queueChanged = S.board && S.board.my_queue !== r.my_queue;
   S.board = r;
   if (S.view === "board") renderBoard();
+  if (S.view === "queue" && queueChanged) renderView();
   renderOfficerBar();
+  updateQueueCount();
+}
+function updateQueueCount() {
+  const el = $("#queue-count");
+  if (!el) return;
+  const n = (S.board && S.board.my_queue) || 0;
+  el.textContent = n ? String(n) : "";
+  el.title = n ? `${n} closed call${n === 1 ? "" : "s"} waiting for your case notes` : "";
 }
 async function refreshAll() {
   S.seq = null;
@@ -1421,13 +1497,16 @@ async function refreshAll() {
 
 // ---------------------------------------------------------------- shell
 function renderShell() {
-  const views = [["board", "Board"], ["inactive", "Inactive"], ["search", "Search"]];
+  const views = [["board", "Board"], ["inactive", "Inactive"]];
+  if (can("report.write") || can("report.approve")) views.push(["queue", "Work queue"]);
+  views.push(["search", "Search"]);
   if (can("rms.view")) views.push(["records", "Records"]);
   if (can("admin") || can("unit.manage")) views.push(["admin", "Admin"]);
   if (can("audit")) views.push(["audit", "Audit"]);
   if (can("export")) views.push(["export", "Export"]);
   if (can("import") && !DEMO) views.push(["import", "Import"]);
-  const nav = h("nav", {}, views.map(([v, t]) => h("button", { class: S.view === v ? "active" : "", onclick: () => setView(v) }, t)));
+  const nav = h("nav", {}, views.map(([v, t]) => h("button", { class: S.view === v ? "active" : "", onclick: () => setView(v) }, t,
+    v === "queue" ? h("span", { id: "queue-count", class: "count-badge" }) : null)));
   const clock = h("span", { class: "clock", id: "clock" });
   const theme = store("cad-theme") || (DEMO ? null : "dark");
   if (theme) document.documentElement.dataset.theme = theme;
@@ -1452,6 +1531,7 @@ function renderShell() {
   $("#app").replaceChildren(h("div", { class: "shell" }, header, officerBar, main));
   tickClock();
   renderView();
+  updateQueueCount();
 }
 function tickClock() {
   const c = $("#clock");
@@ -1473,6 +1553,7 @@ function renderView() {
   if (S.view === "board") renderBoard();
   else if (S.view === "search") main.replaceChildren(searchView());
   else if (S.view === "inactive") main.replaceChildren(inactiveView());
+  else if (S.view === "queue") main.replaceChildren(queueView());
   else if (S.view === "records") main.replaceChildren(recordsView());
   else if (S.view === "admin") main.replaceChildren(adminView());
   else if (S.view === "audit") main.replaceChildren(auditView());
@@ -1881,6 +1962,7 @@ function renderDrawer() {
     h("h3", {}, "Narrative / chronology"), narrBlock,
     h("h3", {}, "Units"), unitsBlock,
     h("h3", {}, "Call details"), df, placeBlock,
+    caseNotesBlock(c, d),
     alertBlock,
     sheetBlock,
     callReportsBlock(c, d),
@@ -1998,6 +2080,105 @@ function searchView() {
   return h("div", { class: "view" }, h("h2", {}, "Search calls"), f, results);
 }
 
+// ---------------------------------------------------------------- primary officer, case notes, work queue
+async function officerList() {
+  if (!S.officers) S.officers = (await api("GET", "/api/officers")).officers;
+  return S.officers;
+}
+function caseNotesBlock(c, d) {
+  const closed = c.status === "CLOSED";
+  const po = d.primary_officer;
+  const mine = po && po.id === S.me.user.id;
+  const canSet = (can("call.edit") && !closed) || can("report.approve");
+  const poRow = h("div", { class: "row" }, h("span", { class: "muted" }, "Primary officer:"),
+    po ? h("strong", {}, po.name) : h("span", { class: "muted" }, "none yet"));
+  if (canSet) {
+    const sel = h("select", { style: "width:auto" }, h("option", { value: "" }, po ? "Change to…" : "Choose officer…"));
+    officerList().then((list) => sel.append(...list.map((o) => h("option", { value: o.id }, o.name)))).catch(() => {});
+    poRow.append(sel, h("button", { class: "small no-print", onclick: () => sel.value &&
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: Number(sel.value) }), "Primary officer set") }, "Set"));
+    if (po) poRow.append(h("button", { class: "small no-print", onclick: () =>
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: null }), "Primary officer cleared") }, "clear"));
+  } else if (can("report.write") && !closed && !mine) {
+    poRow.append(h("button", { class: "small no-print", onclick: () =>
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: S.me.user.id }), "You're the primary officer") }, "I'm primary"));
+  }
+  let status = null;
+  if (po && c.casework_done_at) {
+    status = h("div", { class: "row" }, h("span", {}, `✓ Case notes complete ${fmt(c.casework_done_at)}${d.casework_done_name ? " — " + d.casework_done_name : ""}`),
+      mine || can("report.approve") ? h("button", { class: "small no-print", onclick: () =>
+        act(() => api("POST", `/api/calls/${c.id}/casework`, { done: false }), "Back in the work queue") }, "Reopen case notes") : null);
+  } else if (po && closed) {
+    status = h("div", { class: "row" }, h("span", { class: "error" }, `In ${mine ? "your" : po.name + "'s"} work queue: case notes not complete.`),
+      mine || can("report.approve") ? h("button", { class: "small primary no-print", onclick: () =>
+        ask("Mark the case notes complete? The call leaves the work queue. You can still add notes later.", { okLabel: "Mark complete" })
+          .then((ok) => ok && act(() => api("POST", `/api/calls/${c.id}/casework`, { done: true }), "Case notes complete")) }, "Mark case notes complete") : null);
+  } else if (po) {
+    status = h("div", { class: "muted" }, `When this call is closed it goes to ${mine ? "your" : po.name + "'s"} work queue for case notes.`);
+  }
+  const notes = d.case_notes || [];
+  const list = notes.length ? h("div", { class: "case-notes" }, notes.map((n) => h("div", { class: "case-note" },
+    h("div", { class: "muted mono" }, `${fmt(n.at)}  ${n.full_name}${n.badge ? " #" + n.badge : ""}`),
+    h("div", { class: "pre" }, n.text)))) : h("div", { class: "muted" }, "No case notes yet.");
+  let form = null;
+  if (can("report.write")) {
+    const ta = h("textarea", { rows: 4, maxlength: 20000, placeholder: "Case note: what you did, who you spoke to, follow-up… (Ctrl+Enter to save)" });
+    const save = () => {
+      if (!ta.value.trim()) return;
+      act(() => api("POST", `/api/calls/${c.id}/case-notes`, { text: ta.value }), "Case note saved");
+    };
+    ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); save(); } });
+    form = h("div", { class: "no-print", style: "margin-top:6px" }, ta,
+      h("div", { class: "row", style: "margin-top:4px" }, h("button", { class: "primary", onclick: save }, "Add case note"),
+        h("span", { class: "muted" }, "Notes can't be edited later; add a new note to correct one.")));
+  }
+  return h("div", {}, h("h3", {}, "Primary officer & case notes"), poRow, status, list, form);
+}
+
+function queueView() {
+  const st = S.queue || (S.queue = { officer: String(S.me.user.id), show: "open" });
+  const supervisor = can("report.approve");
+  const tbody = h("tbody", {});
+  const info = h("span", { class: "muted" });
+  const offSel = h("select", { style: "width:auto", onchange: (e) => { st.officer = e.target.value; load(); } },
+    h("option", { value: String(S.me.user.id) }, "My work queue"),
+    supervisor ? h("option", { value: "all", selected: st.officer === "all" }, "All officers") : null);
+  if (supervisor) officerList().then((list) => offSel.append(...list.filter((o) => o.id !== S.me.user.id)
+    .map((o) => h("option", { value: o.id, selected: st.officer === String(o.id) }, o.name)))).catch(() => {});
+  const showSel = h("select", { style: "width:auto", onchange: (e) => { st.show = e.target.value; load(); } },
+    h("option", { value: "open", selected: st.show === "open" }, "Waiting for case notes"),
+    h("option", { value: "done", selected: st.show === "done" }, "Completed (recent)"));
+  const cols = () => ["Call #", "Closed", "Type", "Location", "Disposition", "Case #", "Notes", "Last note"]
+    .concat(st.officer === "all" ? ["Officer"] : []).concat(st.show === "done" ? ["Completed"] : []);
+  const thead = h("thead", {});
+  async function load() {
+    thead.replaceChildren(h("tr", {}, cols().map((t) => h("th", {}, t))));
+    try {
+      const r = await api("GET", `/api/workqueue?officer=${encodeURIComponent(st.officer)}&show=${st.show}`);
+      tbody.replaceChildren(...(r.items.length ? r.items.map((k) => h("tr", { class: "click", onclick: () => openCall(k.id) },
+        h("td", { class: "mono" }, k.call_number),
+        h("td", { class: "mono" }, fmt(k.closed_at).slice(0, 16)),
+        h("td", {}, discTag(k), " ", k.call_type),
+        h("td", {}, [k.location_address || k.location_common || "", k.location_city ? `, ${k.location_city}` : ""]),
+        h("td", {}, k.disposition || ""),
+        h("td", { class: "mono" }, k.case_number || ""),
+        h("td", {}, k.notes ? String(k.notes) : h("span", { class: "error" }, "none")),
+        h("td", { class: "mono" }, k.last_note_at ? fmt(k.last_note_at).slice(0, 16) : ""),
+        st.officer === "all" ? h("td", {}, k.officer_name) : null,
+        st.show === "done" ? h("td", { class: "mono" }, fmt(k.casework_done_at).slice(0, 16)) : null)) :
+        [h("tr", {}, h("td", { colspan: cols().length, class: "muted" }, st.show === "open" ? "Nothing waiting. 👍" : "None."))]));
+      info.textContent = st.show === "open" ? `${r.items.length} call${r.items.length === 1 ? "" : "s"} waiting for case notes, oldest first` : `${r.items.length} completed`;
+    } catch (e) { toast(e.message, true); }
+  }
+  load();
+  return h("div", { class: "view" },
+    h("div", { class: "row" }, h("h2", { style: "margin:0" }, "Work queue"), info),
+    h("p", { class: "muted" }, "Closed calls where you're the primary officer stay here until you write your case notes and click " +
+      "“Mark case notes complete” on the call."),
+    h("div", { class: "row", style: "margin:8px 0" }, offSel, showSel),
+    h("table", {}, thead, tbody));
+}
+
 // ---------------------------------------------------------------- inactive (closed) calls
 const INACTIVE_RANGES = [["24", "Last 24 hours"], ["72", "Last 3 days"], ["168", "Last 7 days"], ["720", "Last 30 days"], ["all", "All closed calls"], ["custom", "Pick dates…"]];
 function inactiveView() {
@@ -2028,6 +2209,7 @@ function inactiveView() {
     h("td", { class: "mono" }, c.units || ""),
     h("td", { class: "mono hide-sm" }, c.closed_at ? fmt(c.closed_at).slice(0, 16) : ""),
     h("td", {}, c.disposition || ""),
+    h("td", { class: "hide-sm" }, c.primary_officer || ""),
     h("td", { class: "mono hide-sm" }, c.case_number || ""));
   async function load(append = false) {
     custom.style.display = st.range === "custom" ? "" : "none";
@@ -2048,7 +2230,7 @@ function inactiveView() {
       tbody.append(...r.results.map(row));
       count += r.results.length;
       offset += r.results.length;
-      if (!count) tbody.replaceChildren(h("tr", {}, h("td", { colspan: 8, class: "muted" }, "No closed calls match.")));
+      if (!count) tbody.replaceChildren(h("tr", {}, h("td", { colspan: 9, class: "muted" }, "No closed calls match.")));
       info.textContent = `${count}${r.more ? "+" : ""} closed call${count === 1 ? "" : "s"}, newest first`;
       more.style.display = r.more ? "" : "none";
     } catch (e) { toast(e.message, true); }
@@ -2060,8 +2242,8 @@ function inactiveView() {
       sel("range", INACTIVE_RANGES), custom,
       sel("disc", [["", "All departments"], ["POLICE", "Police"], ["FIRE", "Fire"], ["EMS", "EMS"]]),
       typeSel, text),
-    h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Received", "Type", "Location", "Units", "Closed", "Disposition", "Case #"]
-      .map((t, i) => h("th", { class: [1, 5, 7].includes(i) ? "hide-sm" : "" }, t)))), tbody),
+    h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Received", "Type", "Location", "Units", "Closed", "Disposition", "Primary officer", "Case #"]
+      .map((t, i) => h("th", { class: [1, 5, 7, 8].includes(i) ? "hide-sm" : "" }, t)))), tbody),
     h("div", { class: "row", style: "margin-top:8px" }, more));
 }
 
