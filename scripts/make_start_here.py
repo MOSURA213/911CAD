@@ -31,11 +31,11 @@ AMBER_EDGE = colors.HexColor("#c98a00")
 FIRE = colors.HexColor("#c2410c")
 EMS = colors.HexColor("#0f7c73")
 
-body = ParagraphStyle("body", fontName="Sans", fontSize=10.5, leading=15, textColor=NAVY, spaceAfter=6)
+body = ParagraphStyle("body", fontName="Sans", fontSize=10, leading=14, textColor=NAVY, spaceAfter=6)
 small = ParagraphStyle("small", parent=body, fontSize=9, leading=12.5, textColor=MUTED)
 h1 = ParagraphStyle("h1", fontName="Sans-Bold", fontSize=17, leading=22, textColor=NAVY, spaceBefore=6, spaceAfter=8)
 h2 = ParagraphStyle("h2", fontName="Sans-Bold", fontSize=12, leading=16, textColor=BLUE, spaceBefore=10, spaceAfter=4)
-cell = ParagraphStyle("cell", parent=body, fontSize=9.5, leading=13, spaceAfter=0)
+cell = ParagraphStyle("cell", parent=body, fontSize=9, leading=12, spaceAfter=0)
 cellb = ParagraphStyle("cellb", parent=cell, fontName="Sans-Bold")
 bullet = ParagraphStyle("bullet", parent=body, leftIndent=16, bulletIndent=4, spaceAfter=3)
 check = ParagraphStyle("check", parent=body, leftIndent=20, bulletIndent=2, spaceAfter=4, bulletFontName="Sans")
@@ -72,7 +72,7 @@ def table(rows, widths, header=True):
     t = Table(data, colWidths=widths, repeatRows=1 if header else 0)
     st = [("GRID", (0, 0), (-1, -1), 0.5, LINE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
           ("LEFTPADDING", (0, 0), (-1, -1), 7), ("RIGHTPADDING", (0, 0), (-1, -1), 7),
-          ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]
+          ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]
     if header:
         st.append(("BACKGROUND", (0, 0), (-1, 0), TINT))
     t.setStyle(TableStyle(st))
@@ -194,6 +194,8 @@ def build(out):
         "when they're dispatched.",
         "<b>Keeps records of people, places and vehicles</b>, with every call they were part of. Cautions on file, "
         "like a protection order or a dangerous dog at an address, pop up in red on the call automatically.",
+        "<b>Reports, arrests and evidence</b>: officers write reports from the call, supervisors approve them, "
+        "and evidence has a permanent chain of custody. Crime data comes out in the FBI's NIBRS format.",
         "<b>Keeps paperwork for you</b>: a PDF of every call and a daily call log are saved to the I: drive "
         "automatically.",
     ])
@@ -239,8 +241,9 @@ def build(out):
                         "handles backups and updates. Everything they need is in <b>START-HERE-IT.txt</b>."],
                  ["CAD administrator", "Adds units and user accounts, adjusts call types, unlocks accounts and "
                                        "reviews the activity log weekly. Guide: <b>ADMIN-GUIDE.txt</b>."],
-                 ["Records staff", "Keep people, place and vehicle records accurate: add premise hazards, remove "
-                                   "out-of-date cautions, mark duplicates inactive."],
+                 ["Records staff", "Keep people, place and vehicle records accurate, manage evidence, and run the "
+                                   "monthly NIBRS crime data export."],
+                 ["Supervisors", "Approve reports or return them with a reason. Can't approve their own."],
                  ["Dispatchers", "Take and run calls, dispatch units, keep the narrative up to date."],
                  ["Officers, firefighters, EMS", "Sign in on the MDT, update their own unit's status, add notes, "
                                                  "and get Active911 pages on their phones."]],
@@ -284,6 +287,8 @@ def build(out):
                  ["Find an old call", "Click <b>Search</b> and look up by name, plate, address, unit or date."],
                  ["Look up a person, place or vehicle", "Click <b>Records</b>. On a call, click <b>Link</b> next to a "
                                                         "person or vehicle to connect it to their record or create one."],
+                 ["Write a report (officers)", "Open the call and click <b>Write report</b>. Fix anything in the yellow "
+                                               "box, then <b>Submit for approval</b>."],
                  ["See a red CAUTION banner", "Read it to the responding units. It comes from the records. Confirm "
                                               "anything like stolen/wanted through NCIC/VCIC."],
                  ["Enter a call from paper", "In the New Call window, open <b>Back-enter a call from a paper "

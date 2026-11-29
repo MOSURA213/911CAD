@@ -1,5 +1,9 @@
 # Roadmap: from interim tool to a regional or statewide system
 
+**Done since the first release:** Fire/EMS dispatch, Active911 paging, records management (people, places, vehicles with caution flags), incident reports with supervisor approval, arrests, property & evidence with chain of custody, NIBRS validation and NIBRS-coded export, PDF call records and daily logs.
+
+**Next candidates:** mug shots and photo/document attachments, a formal record-sealing function, evidence barcode labels, report printing, a certified NIBRS submission through the state program, crash reports (state format), statistics dashboards.
+
 Phase 0 (this release) is a single-agency, single-server tool for the outage. The decisions below were made so it can grow without a rewrite.
 
 ## Already in place for scale

@@ -6,6 +6,7 @@
 
 The demo uses a fictional agency and data, keeps everything in memory, and never contacts a server.
 """
+import json
 import os
 import re
 import sys
@@ -40,6 +41,15 @@ header.top, .officerbar, .view {{
 .view table, .panel > .body {{ overflow-x: auto; }}
 """
 
+sys.path.insert(0, ROOT)
+from cad import nibrs, reports  # noqa: E402  (reference codes are taken from the real system)
+
+demo_ref = json.dumps({
+    "ref": reports.reference(),
+    "rules": {"weapon_required": sorted(nibrs.WEAPON_REQUIRED), "injury_required": sorted(nibrs.INJURY_REQUIRED),
+              "property_required": sorted(nibrs.PROPERTY_REQUIRED)},
+})
+
 page = f"""<title>CapitalCAD Demo</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="robots" content="noindex, nofollow">
@@ -51,6 +61,7 @@ page = f"""<title>CapitalCAD Demo</title>
 <div id="app"><div class="loading">Loading…</div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
+window.CAD_DEMO_REF = {demo_ref};
 {read("demo", "mock.js")}
 </script>
 <script>

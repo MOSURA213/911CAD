@@ -195,6 +195,26 @@ def view(req, kind, rid):
             "SELECT * FROM rms_vehicles WHERE owner_person_id=? AND agency_id=? ORDER BY id", (rid, req.app.agency_id))]
     if kind == "vehicles" and r["owner_person_id"]:
         out["owner"] = summary("persons", get_record(c, req, "persons", r["owner_person_id"]))
+    if can(req.user, "report.view"):
+        if kind == "persons":
+            out["reports"] = rows_to_list(c.execute(
+                "SELECT r.id, r.report_number, r.title, r.status, r.occurred_from, group_concat(DISTINCT x.role) AS role"
+                " FROM rpt_persons x JOIN rpt_reports r ON r.id=x.report_id WHERE x.rms_person_id=? GROUP BY r.id"
+                " ORDER BY r.occurred_from DESC", (rid,)))
+            out["arrests"] = rows_to_list(c.execute(
+                "SELECT a.id, a.arrest_number, a.arrested_at, (SELECT group_concat(description, '; ') FROM rpt_charges"
+                " WHERE arrest_id=a.id) AS charges FROM rpt_arrests a WHERE a.rms_person_id=? ORDER BY a.arrested_at DESC",
+                (rid,)))
+            out["property"] = rows_to_list(c.execute(
+                "SELECT id, item_number, description, status FROM rpt_property WHERE owner_person_id=? ORDER BY id", (rid,)))
+        elif kind == "vehicles":
+            out["reports"] = rows_to_list(c.execute(
+                "SELECT r.id, r.report_number, r.title, r.status, r.occurred_from, x.role FROM rpt_vehicles x"
+                " JOIN rpt_reports r ON r.id=x.report_id WHERE x.rms_vehicle_id=? ORDER BY r.occurred_from DESC", (rid,)))
+        else:
+            out["reports"] = rows_to_list(c.execute(
+                "SELECT id, report_number, title, status, occurred_from, NULL AS role FROM rpt_reports"
+                " WHERE rms_place_id=? ORDER BY occurred_from DESC", (rid,)))
     with req.app.db.tx() as wc:
         req.app.db.audit(wc, req.user, req.ip, "RMS_VIEW", KINDS[kind]["table"], rid)
     return out
@@ -399,6 +419,11 @@ def enrich_call_detail(c, req, out):
                 (aid, pk, v.get("plate_state"), v.get("plate_state"), v.get("vin"))) if (pk or v.get("vin")) else []
             v["suggest"] = [summary("vehicles", r) for r in cands]
     out["cautions"] = call_cautions(c, call["id"])
+    out["reports"] = rows_to_list(c.execute(
+        "SELECT id, report_number, title, status FROM rpt_reports WHERE call_id=? ORDER BY id", (call["id"],)))
+    out["arrests"] = rows_to_list(c.execute(
+        "SELECT a.id, a.arrest_number, p.last_name, p.first_name FROM rpt_arrests a JOIN rms_persons p"
+        " ON p.id=a.rms_person_id WHERE a.call_id=? ORDER BY a.id", (call["id"],)))
     return out
 
 

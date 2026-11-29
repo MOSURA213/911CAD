@@ -42,8 +42,10 @@ DAY ONE (about an hour)
 4. CREATE USER ACCOUNTS - Admin tab > Users. One per person, never shared.
      dispatcher  create, run and close calls; dispatch units
      officer     for MDTs and field crews (police, fire, EMS): own unit
-                 status, notes, persons/vehicles, case #s
-     supervisor  dispatcher + reopen calls, audit log, exports
+                 status, notes, persons/vehicles, case #s; write reports,
+                 record arrests, log property and evidence
+     supervisor  dispatcher + reopen calls, audit log, exports,
+                 approve/return reports, NIBRS export
      records     records clerks: create/edit people, place and vehicle
                  records; view calls, search, export
      admin       everything, including users and units
@@ -60,14 +62,29 @@ DAY ONE (about an hour)
    Caution flags are LOCAL information only - always confirm stolen /
    wanted / order status through NCIC/VCIC before acting on it.
 
-6. PRACTICE CALL. Create a call, dispatch a unit, add a note, then close it
+6. REPORTS, ARRESTS, EVIDENCE (Records tab > Reports / Arrests / Property)
+   - Officers click "Write report" on a call. CapitalCAD fills in what it
+     knows and lists any NIBRS items still missing before it can be
+     submitted.
+   - Supervisors: Records > Reports > status "Awaiting approval". Approve,
+     or "Return for changes" with a reason. You can't approve your own
+     report - another supervisor (or the admin) must.
+   - After approval a report is locked; anything new goes in a supplement.
+   - Evidence: every movement (checked out to the lab, back in, released,
+     destroyed) is recorded in the item's chain of custody and can't be
+     changed later. Disposal needs the method and the authority.
+   - Monthly NIBRS: Export tab > "NIBRS crime data" (supervisor/records).
+     Confirm with the state's incident-based reporting program how they
+     want to receive it before the first submission.
+
+7. PRACTICE CALL. Create a call, dispatch a unit, add a note, then close it
    with disposition CANCELLED and the note "TEST - training".
    Calls can never be deleted, so always mark test calls clearly.
    Then check:
      - Export tab: the I: drive archive shows no errors
      - the call's PDF appears in the I: drive folder within a minute
 
-7. BRIEF DISPATCHERS (5 minutes)
+8. BRIEF DISPATCHERS (5 minutes)
      - F2 = new call. Open a call, then use the unit buttons
        (DISP / ENR / ONS / TRN / AVL) on the unit cards.
        Ambulances also have HOSP (at hospital); fire and EMS units have

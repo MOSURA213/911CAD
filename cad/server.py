@@ -12,7 +12,7 @@ from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import api, auth, rms, seed  # noqa: F401  (rms registers its routes)
+from . import api, auth, reports, rms, seed  # noqa: F401  (rms and reports register their routes)
 from .alerts import Alerter
 from .archive import Archiver, AuditMirror
 from .config import Config

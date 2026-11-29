@@ -21,11 +21,16 @@ Each export is itself recorded in the audit log.
 | `csv/unit_status_log.csv` | Every unit status change |
 | `csv/units.csv`, `csv/call_types.csv`, `csv/dispositions.csv`, `csv/users.csv` | Reference data |
 | `csv/rms_persons.csv`, `csv/rms_places.csv`, `csv/rms_vehicles.csv` | Master records (also nested under `records` in `export.json`). Calls link to them through `call_persons.rms_person_id`, `call_vehicles.rms_vehicle_id` and `calls.rms_place_id`. |
+| `csv/rpt_*.csv` | Reports (`rpt_reports`, `rpt_offenses`, `rpt_persons`, `rpt_vehicles`, `rpt_supplements`), arrests (`rpt_arrests`, `rpt_charges`), property (`rpt_property`) and chain of custody (`rpt_custody`). Also nested under `reports` in `export.json`. Codes are FBI NIBRS values. |
 | `csv/audit_log.csv` | Full audit trail |
 | `SCHEMA.sql` | Exact table definitions |
 | `README.txt` | Field conventions for the importing vendor |
 
 **Conventions:** all timestamps are ISO-8601 UTC (for example `2026-11-24T15:04:05Z`). Join child tables on `call_id` to `calls.id`. `call_number` and `case_number` are the human-facing identifiers.
+
+## NIBRS crime reporting
+
+The Export tab has a separate **NIBRS crime data** download: approved reports with Group A offenses, plus Group B arrests, in FBI NIBRS codes, with offense, property, victim, offender and arrestee segments. Give it to the state's incident-based reporting program or to the RMS vendor that submits for you. It is structured data, not a certified submission file, so confirm the format with the state program first.
 
 ## Recommended migration process
 

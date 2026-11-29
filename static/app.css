@@ -161,3 +161,12 @@ tr.st-CLOSED td { color: var(--muted); }
 .caution-banner .small-note { font-size: 11px; color: var(--muted); }
 .flagset { border: 1px solid var(--line); border-radius: 6px; margin: 10px 0 0; padding: 6px 10px 10px; }
 .flagset legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+/* Reports */
+.modal.wide { width: min(1100px, 100%); }
+.problems { border: 2px solid var(--warn); border-radius: 6px; padding: 8px 10px; margin: 8px 0; background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.problems ul { margin: 4px 0 0; padding-left: 20px; }
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+.picker { border: 1px dashed var(--line); border-radius: 6px; padding: 8px; margin-top: 6px; }
+.picker details summary { cursor: pointer; color: var(--accent); margin-top: 6px; }
+.pre { white-space: pre-wrap; word-break: break-word; }
+.scroll-x { overflow-x: auto; }

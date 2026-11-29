@@ -135,7 +135,7 @@ async function api(method, path, body, opts = {}) {
     renderLogin("Your session ended (signed out or inactive). Please sign in again.");
     throw new Error("Not signed in");
   }
-  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+  if (!res.ok) { const err = new Error(data.error || `Error ${res.status}`); err.data = data; throw err; }
   return data;
 }
 function setConn(ok) {
@@ -342,7 +342,10 @@ setInterval(() => {
     el.textContent = elapsed(el.dataset.elapsed);
   });
 }, 1000);
-function setView(v) { S.view = v; renderShell(); if (S.detail) renderDrawer(); }
+function setView(v) {
+  if (v !== S.view && S.callId) { S.callId = null; S.detail = null; const dr = $("#drawer"); if (dr) dr.remove(); }
+  S.view = v; renderShell(); if (S.detail) renderDrawer();
+}
 function renderView() {
   const main = $("#main");
   if (!main) return;
@@ -478,9 +481,9 @@ function crewModal(u) {
 }
 
 // ---------------------------------------------------------------- modal
-function openModal(content) {
+function openModal(content, wide = false) {
   closeModal();
-  const bg = h("div", { class: "modal-bg", id: "modal", onmousedown: (e) => { if (e.target === bg) closeModal(); } }, h("div", { class: "modal" }, content));
+  const bg = h("div", { class: "modal-bg", id: "modal", onmousedown: (e) => { if (e.target === bg) closeModal(); } }, h("div", { class: "modal" + (wide ? " wide" : "") }, content));
   document.body.append(bg);
   const first = bg.querySelector("input, select, textarea");
   if (first) first.focus();
@@ -751,6 +754,7 @@ function renderDrawer() {
     h("h3", {}, "Units"), unitsBlock,
     h("h3", {}, "Call details"), df, placeBlock,
     alertBlock,
+    callReportsBlock(c, d),
     h("h3", {}, "Persons"), personsBlock,
     h("h3", {}, "Vehicles"), vehiclesBlock,
     prior, closeBlock);
@@ -1042,7 +1046,17 @@ function exportView() {
         toast("Downloading the daily call log…");
       } }, "Download PDF")),
     h("div", { class: "muted" }, "Lists every call received that day with units, on-scene and closed times, and dispositions."));
-  return h("div", { class: "view" }, h("h2", {}, "Export data"), arch, pager, daily,
+  const nf = h("form", { onsubmit: (e) => {
+    e.preventDefault();
+    if (DEMO) { toast("Downloads are turned off in the demo."); return; }
+    const qs = new URLSearchParams(Object.entries(formData(nf)).filter(([, v]) => v)).toString();
+    window.location.href = "/api/nibrs/export" + (qs ? "?" + qs : "");
+  } }, h("div", { class: "row" }, field("Incidents from", "from", "", { type: "datetime-local" }), field("to", "to", "", { type: "datetime-local" }),
+    h("button", { class: "primary", style: "align-self:flex-end" }, "Download NIBRS data")));
+  const nibrsBox = can("nibrs") ? h("div", { class: "sub" }, h("h3", { style: "margin-top:0" }, "NIBRS crime data"),
+    h("div", { class: "muted" }, "Approved reports (Group A incidents) and Group B arrests, in FBI NIBRS codes, for the state's incident-based reporting program. Structured data for the state or a vendor to load — not a certified submission file."),
+    nf) : null;
+  return h("div", { class: "view" }, h("h2", {}, "Export data"), arch, pager, daily, nibrsBox,
     h("p", {}, "Downloads every call, narrative entry, unit time, person, vehicle, unit status change, and the audit log as JSON and CSV — " +
       "for import into Valcour when it returns or into a replacement system. Leave the dates blank to export everything."),
     h("p", { class: "muted" }, "The export contains criminal justice information. Store it only on agency-controlled, encrypted media. The export itself is recorded in the audit log."),
@@ -1185,6 +1199,14 @@ async function recordModal(kind, id) {
     flags.length ? h("div", { class: "caution-banner", role: "alert" }, h("strong", {}, "⚠ " + flags.map(label).join(", ")), r.flag_note ? ` — ${r.flag_note}` : "") : null,
     d.owner ? h("div", {}, "Owner: ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("persons", d.owner.id); } }, `${d.owner.ref} ${d.owner.description}`), " ", flagChips(d.owner.flags)) : null,
     d.vehicles && d.vehicles.length ? h("div", {}, "Vehicles: ", d.vehicles.map((v) => h("span", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("vehicles", v.id); } }, `${v.ref} ${v.description}`), " ", flagChips(v.flags), " "))) : null,
+    d.reports && d.reports.length ? [h("h3", {}, `Reports (${d.reports.length})`), h("table", {}, h("tbody", {}, d.reports.map((x) =>
+      h("tr", { class: "click", onclick: () => reportModal(x.id) }, h("td", { class: "mono" }, x.report_number), h("td", {}, x.title || ""),
+        h("td", {}, label(x.role || "")), h("td", {}, statusBadge(x.status))))))] : null,
+    d.arrests && d.arrests.length ? [h("h3", {}, `Arrests (${d.arrests.length})`), h("table", {}, h("tbody", {}, d.arrests.map((x) =>
+      h("tr", { class: "click", onclick: () => arrestModal(x.id) }, h("td", { class: "mono" }, x.arrest_number), h("td", { class: "mono" }, fmtShort(x.arrested_at)),
+        h("td", {}, x.charges || "")))))] : null,
+    d.property && d.property.length ? [h("h3", {}, `Property owned (${d.property.length})`), h("table", {}, h("tbody", {}, d.property.map((x) =>
+      h("tr", { class: "click", onclick: () => propertyModal(x.id) }, h("td", { class: "mono" }, x.item_number), h("td", {}, x.description), h("td", {}, label(x.status))))))] : null,
     h("h3", {}, `Call history (${d.history.length})`), hist,
     h("h3", {}, "Details"), form));
 }
@@ -1221,6 +1243,7 @@ function linkModal(kind, it) {
 }
 function recordsView() {
   S.rmsKind = S.rmsKind || "persons";
+  if (["reports", "arrests", "property"].includes(S.rmsKind)) return caseListView(S.rmsKind);
   const kind = S.rmsKind;
   const out = h("div", {});
   const q = h("input", { name: "q", placeholder: kind === "persons" ? "Name, alias, license # or phone" : kind === "places" ? "Address, business or contact name" : "Plate, VIN, make, model or color", "aria-label": "Search" });
@@ -1236,8 +1259,7 @@ function recordsView() {
             h("td", { class: "mono" }, x.ref), h("td", {}, x.description), h("td", {}, flagChips(x.flags)))))));
     } catch (ex) { toast(ex.message, true); }
   };
-  const tabs = h("div", { class: "row", style: "margin-bottom:10px" }, Object.entries(RMS).map(([k, v]) =>
-    h("button", { class: S.rmsKind === k ? "primary" : "", onclick: () => { S.rmsKind = k; renderView(); } }, v.title)),
+  const tabs = h("div", { class: "row", style: "margin-bottom:10px" }, recordTabs(),
     h("span", { class: "grow" }),
     can("rms.edit") ? h("button", { onclick: () => newRecordModal(kind) }, `+ New ${RMS[kind].one} record`) : null);
   const form = h("form", { onsubmit: run, class: "row" }, h("div", { class: "grow" }, q),
@@ -1245,4 +1267,379 @@ function recordsView() {
     h("button", { class: "primary" }, "Search"));
   setTimeout(() => { q.focus(); run(); }, 0);
   return h("div", { class: "view" }, h("h2", {}, "Records"), tabs, form, out);
+}
+
+// ---------------------------------------------------------------- reports, arrests, property
+const codeOpts = (obj) => Object.entries(obj || {}).map(([k, v]) => [k, `${k} — ${v}`]);
+const STATUS_CLASS = { DRAFT: "b-PENDING", RETURNED: "b-PENDING", SUBMITTED: "b-ACTIVE", APPROVED: "b-CLOSED" };
+const statusBadge = (st) => h("span", { class: `badge ${STATUS_CLASS[st] || ""}` }, label(st));
+function offenseGroups() {
+  const all = S.ref.nibrs_offenses || [];
+  return [["Group A (incident)", all.filter((o) => o.group === "A").map((o) => [o.code, `${o.code} — ${o.description}`])],
+    ["Group B (arrest only)", all.filter((o) => o.group === "B").map((o) => [o.code, `${o.code} — ${o.description}`])]];
+}
+function recordTabs() {
+  const tabs = Object.entries(RMS).map(([k, v]) => [k, v.title]);
+  if (can("report.view")) tabs.push(["reports", "Reports"], ["arrests", "Arrests"], ["property", "Property & evidence"]);
+  return tabs.map(([k, t]) => h("button", { class: S.rmsKind === k ? "primary" : "", onclick: () => { S.rmsKind = k; renderView(); } }, t));
+}
+async function tryAct(fn, okMsg, after) {
+  try { const r = await fn(); if (okMsg) toast(okMsg); if (after) await after(r); return r; }
+  catch (e) {
+    if (e.message === "Not signed in") return null;
+    if (e.data && e.data.problems) problemsModalNote(e.message, e.data.problems); else toast(e.message, true);
+    return null;
+  }
+}
+function problemsModalNote(msg, problems) {
+  const box = $("#problems-box");
+  const list = h("div", { class: "problems", id: "problems-box", role: "alert" }, h("strong", {}, msg), h("ul", {}, problems.map((p) => h("li", {}, p))));
+  if (box) box.replaceWith(list); else toast(`${msg} ${problems.join(" ")}`, true);
+}
+function personPicker(onPick, opts = {}) {
+  const q = h("input", { placeholder: "Search: last name, first name, or license #", "aria-label": "Search people" });
+  const res = h("div", {});
+  const search = async () => {
+    try {
+      const r = await api("GET", `/api/rms/persons?q=${encodeURIComponent(q.value)}`);
+      res.replaceChildren(r.results.length ? h("table", {}, h("tbody", {}, r.results.slice(0, 8).map((x) => h("tr", {},
+        h("td", { class: "mono" }, x.ref), h("td", {}, x.description, " ", flagChips(x.flags)),
+        h("td", {}, h("button", { class: "small primary", type: "button", onclick: () => onPick({ rms_person_id: x.id }, x.description) }, opts.useLabel || "Use"))))))
+        : h("div", { class: "muted" }, "No match. Create a new person below."));
+    } catch (e) { toast(e.message, true); }
+  };
+  q.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); search(); } });
+  const nf = {
+    last_name: h("input", { "aria-label": "Last name" }), first_name: h("input", { "aria-label": "First name" }),
+    dob: h("input", { type: "date", "aria-label": "Date of birth" }),
+    sex: h("select", { "aria-label": "Sex" }, ["", "M", "F", "U"].map((v) => h("option", { value: v }, v || "Sex"))),
+    race: h("select", { "aria-label": "Race" }, h("option", { value: "" }, "Race"), Object.entries(S.ref.nibrs_races || {}).map(([k, v]) => h("option", { value: k }, v))),
+  };
+  return h("div", { class: "picker" },
+    h("div", { class: "row" }, h("div", { class: "grow" }, q), h("button", { type: "button", onclick: search }, "Search")), res,
+    h("details", {}, h("summary", {}, "Not on file? Create a new person record"),
+      h("div", { class: "grid", style: "margin-top:6px" },
+        h("label", {}, "Last name *", nf.last_name), h("label", {}, "First name", nf.first_name), h("label", {}, "Date of birth", nf.dob),
+        h("label", {}, "Sex", nf.sex), h("label", {}, "Race", nf.race)),
+      h("button", { type: "button", style: "margin-top:6px", onclick: () => {
+        if (!nf.last_name.value.trim()) { toast("Enter a last name.", true); return; }
+        const person = Object.fromEntries(Object.entries(nf).map(([k, el]) => [k, el.value]).filter(([, v]) => v));
+        onPick({ person }, [person.last_name, person.first_name].filter(Boolean).join(", "));
+      } }, opts.createLabel || "Create and use")));
+}
+
+function callReportsBlock(c, d) {
+  if (!can("report.view")) return null;
+  const reps = d.reports || [];
+  const arr = d.arrests || [];
+  return h("div", {}, h("h3", {}, "Reports & arrests"),
+    reps.length || arr.length ? h("table", {}, h("tbody", {},
+      reps.map((x) => h("tr", { class: "click", onclick: () => reportModal(x.id) }, h("td", {}, "Report"), h("td", { class: "mono" }, x.report_number),
+        h("td", {}, x.title || ""), h("td", {}, statusBadge(x.status)))),
+      arr.map((x) => h("tr", { class: "click", onclick: () => arrestModal(x.id) }, h("td", {}, "Arrest"), h("td", { class: "mono" }, x.arrest_number),
+        h("td", {}, [x.last_name, x.first_name].filter(Boolean).join(", ")), h("td", {}))))) : h("div", { class: "muted" }, "None yet."),
+    h("div", { class: "row no-print", style: "margin-top:6px" },
+      can("report.write") ? h("button", { class: "small", onclick: () => tryAct(() => api("POST", "/api/reports", { call_id: c.id }), null,
+        (r) => { toast(`Report ${r.report_number} started` + (r.people_not_linked ? ` — ${r.people_not_linked} person(s) on the call aren't linked to records yet` : "")); refreshAll(); reportModal(r.id); }) }, "Write report") : null,
+      can("arrest.write") ? h("button", { class: "small", onclick: () => newArrestModal({ call_id: c.id, report_id: reps.length ? reps[0].id : null }) }, "Record arrest") : null));
+}
+
+async function reportModal(id) {
+  let d;
+  try { d = await api("GET", `/api/reports/${id}`); } catch (e) { toast(e.message, true); return; }
+  const r = d.report;
+  const C = d.can;
+  const reload = () => reportModal(id);
+  const run = (fn, msg) => tryAct(fn, msg, reload);
+  const ro = !C.edit;
+  const hasA = d.offenses.some((o) => o.group === "A");
+  // --- workflow bar
+  const flow = h("div", { class: "row" },
+    C.submit ? h("button", { class: "primary", onclick: () => tryAct(() => api("POST", `/api/reports/${id}/submit`), "Report submitted for approval", reload) }, "Submit for approval") : null,
+    C.approve ? h("button", { class: "primary", onclick: () => run(() => api("POST", `/api/reports/${id}/approve`), "Report approved") }, "Approve") : null,
+    C.return ? h("button", { onclick: () => ask(`Return ${r.report_number} to the author?`, { input: { label: "What needs to change?" }, okLabel: "Return report" })
+      .then((reason) => reason && run(() => api("POST", `/api/reports/${id}/return`, { reason }), "Report returned")) }, "Return for changes") : null,
+    h("span", { class: "grow" }), h("button", { onclick: closeModal }, "Close"));
+  const problems = d.problems.length ? h("div", { class: "problems", id: "problems-box", role: "alert" },
+    h("strong", {}, `NIBRS check: ${d.problems.length} item(s) to fix before submitting`), h("ul", {}, d.problems.map((p) => h("li", {}, p))))
+    : h("div", { id: "problems-box", class: "muted" }, hasA ? "NIBRS check: OK" : "");
+  // --- details
+  const df = h("form", { onsubmit: (e) => { e.preventDefault(); const b = formData(df); b.version = r.version; run(() => api("PUT", `/api/reports/${id}`, b), "Report saved"); } },
+    h("fieldset", { disabled: ro, class: "plain" },
+      h("div", { class: "grid" },
+        field("Report type", "report_type", r.report_type, { options: S.ref.report_types, blank: false }),
+        field("Title", "title", r.title, { max: 150, cls: "wide" }),
+        field("Occurred from", "occurred_from", r.occurred_from, { type: "datetime-local" }),
+        field("Occurred to", "occurred_to", r.occurred_to, { type: "datetime-local" }),
+        field("Reported", "reported_at", r.reported_at, { type: "datetime-local" }),
+        field("Location", "location_address", r.location_address, { max: 200, cls: "wide" }),
+        field("City / town", "location_city", r.location_city, { max: 80 }),
+        h("label", { class: "check" }, h("input", { type: "checkbox", name: "offender_unknown", checked: !!r.offender_unknown }), "Offender unknown"),
+        field("Narrative", "narrative", r.narrative, { textarea: true, rows: 10, max: 50000, cls: "full" })),
+      C.edit ? h("button", { class: "primary", style: "margin-top:6px" }, "Save report") : null));
+  // --- clearance
+  const cf = h("form", { class: "row", onsubmit: (e) => { e.preventDefault(); run(() => api("PUT", `/api/reports/${id}`, formData(cf)), "Clearance saved"); } },
+    h("fieldset", { disabled: !C.clearance, class: "plain row" },
+      field("Clearance", "clearance", r.clearance, { options: S.ref.clearances, blank: false }),
+      field("Exceptional clearance reason", "exceptional_code", r.exceptional_code, { options: codeOpts(S.ref.nibrs_exceptional) }),
+      field("Cleared on", "cleared_at", r.cleared_at, { type: "datetime-local" }),
+      C.clearance ? h("button", { style: "align-self:flex-end" }, "Save clearance") : null));
+  // --- offenses
+  const sel = (name, value, opts, onchange, disabled) => h("select", { "aria-label": name, disabled, onchange },
+    h("option", { value: "" }, ""), opts.map(([k, v]) => h("option", { value: k, selected: k === value }, v)));
+  const W = S.ref.nibrs_weapons || {};
+  const offTbl = h("table", {}, h("thead", {}, h("tr", {}, ["Offense", "A/C", "Location", "Weapon/force", "Statute", ""].map((t) => h("th", {}, t)))),
+    h("tbody", {}, d.offenses.length ? d.offenses.map((o) => h("tr", {},
+      h("td", {}, h("strong", {}, o.offense_code), ` ${o.description}`, o.group === "B" ? h("span", { class: "muted" }, " (Group B)") : null),
+      h("td", {}, o.attempted === "A" ? "Attempted" : "Completed"),
+      h("td", {}, C.edit ? sel("Location type", o.location_type, codeOpts(S.ref.nibrs_locations), (e) => run(() => api("PUT", `/api/report-offenses/${o.id}`, { location_type: e.target.value }), null))
+        : o.location_type ? `${o.location_type} ${(S.ref.nibrs_locations || {})[o.location_type] || ""}` : h("span", { class: "error" }, "—")),
+      h("td", {}, C.edit && (o.weapons || "").split(",").filter(Boolean).length <= 1
+        ? sel("Weapon/force", (o.weapons || "").split(",")[0] || "", codeOpts(W), (e) => run(() => api("PUT", `/api/report-offenses/${o.id}`, { weapons: e.target.value ? [e.target.value] : [] }), null))
+        : (o.weapons || "").split(",").filter(Boolean).map((w) => `${w} ${W[w] || ""}`).join("; ")),
+      h("td", {}, o.statute || ""),
+      h("td", {}, C.edit ? h("button", { class: "small danger", onclick: () => run(() => api("DELETE", `/api/report-offenses/${o.id}`), "Offense removed") }, "remove") : null)))
+      : h("tr", {}, h("td", { colspan: 6, class: "muted" }, "No offenses. (Reports without a crime, like found property or information, don't need one.)"))));
+  const of = h("form", { onsubmit: (e) => { e.preventDefault(); const b = formData(of); b.weapons = [b.w1, b.w2, b.w3].filter(Boolean); delete b.w1; delete b.w2; delete b.w3;
+    run(() => api("POST", `/api/reports/${id}/offenses`, b), "Offense added"); } },
+    h("div", { class: "grid" },
+      field("Offense (NIBRS) *", "offense_code", "", { groups: offenseGroups(), required: true, cls: "wide" }),
+      field("Attempted / completed", "attempted", "C", { options: [["C", "Completed"], ["A", "Attempted"]], blank: false }),
+      field("Location type", "location_type", "", { options: codeOpts(S.ref.nibrs_locations), cls: "wide" }),
+      field("Weapon/force 1", "w1", "", { options: codeOpts(W) }), field("Weapon/force 2", "w2", "", { options: codeOpts(W) }),
+      field("Weapon/force 3", "w3", "", { options: codeOpts(W) }),
+      field("Vermont statute", "statute", "", { max: 120, placeholder: "e.g. 13 V.S.A. § 1023" })),
+    h("button", { style: "margin-top:6px" }, "Add offense"));
+  // --- people
+  const pplTbl = h("table", {}, h("thead", {}, h("tr", {}, ["Role", "Person", "Age/Sex", "Victim type", "Injury", "Relationship to offender", ""].map((t) => h("th", {}, t)))),
+    h("tbody", {}, d.persons.length ? d.persons.map((x) => {
+      const put = (k) => (e) => run(() => api("PUT", `/api/report-persons/${x.id}`, { [k]: e.target.value }), null);
+      const isV = x.role === "VICTIM";
+      return h("tr", {},
+        h("td", {}, label(x.role)),
+        h("td", {}, x.record ? [h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("persons", x.record.id); } }, `${x.record.ref} ${x.record.description}`), " ", flagChips(x.record.flags)] : (x.victim_name || "")),
+        h("td", {}, x.record ? [x.record.age ?? "?", x.record.sex || ""].join(" / ") : ""),
+        h("td", {}, isV ? sel("Victim type", x.victim_type, codeOpts(S.ref.nibrs_victim_types), put("victim_type"), ro) : ""),
+        h("td", {}, isV ? sel("Injury", x.injury, codeOpts(S.ref.nibrs_injuries), put("injury"), ro) : ""),
+        h("td", {}, isV ? sel("Relationship", x.relationship, codeOpts(S.ref.nibrs_relationships), put("relationship"), ro) : ""),
+        h("td", {}, C.edit ? h("button", { class: "small danger", onclick: () => run(() => api("DELETE", `/api/report-persons/${x.id}`), "Removed") }, "remove") : null));
+    }) : h("tr", {}, h("td", { colspan: 7, class: "muted" }, "No people yet."))));
+  const roleSel = h("select", { "aria-label": "Role" }, (S.ref.report_roles || []).map((x) => h("option", { value: x }, label(x))));
+  const bizName = h("input", { placeholder: "Business / society victim name (instead of a person)", "aria-label": "Business or society victim name" });
+  const bizType = h("select", { "aria-label": "Victim type" }, codeOpts(S.ref.nibrs_victim_types).filter(([k]) => !["I", "L"].includes(k)).map(([k, v]) => h("option", { value: k }, v)));
+  const addPerson = C.edit ? h("div", { class: "sub" }, h("div", { class: "row" }, h("strong", {}, "Add person as"), roleSel),
+    personPicker((pick) => run(() => api("POST", `/api/reports/${id}/persons`, { role: roleSel.value, ...pick }), "Person added")),
+    h("div", { class: "row", style: "margin-top:6px" }, h("div", { class: "grow" }, bizName), bizType,
+      h("button", { type: "button", onclick: () => bizName.value.trim() && run(() => api("POST", `/api/reports/${id}/persons`, { role: "VICTIM", victim_name: bizName.value, victim_type: bizType.value }), "Victim added") }, "Add victim"))) : null;
+  // --- vehicles
+  const vehTbl = d.vehicles.length ? h("table", {}, h("tbody", {}, d.vehicles.map((v) => h("tr", {}, h("td", {}, label(v.role)),
+    h("td", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("vehicles", v.record.id); } }, `${v.record.ref} ${v.record.description}`), " ", flagChips(v.record.flags)),
+    h("td", {}, C.edit ? h("button", { class: "small danger", onclick: () => run(() => api("DELETE", `/api/report-vehicles/${v.id}`), "Removed") }, "remove") : null)))))
+    : h("div", { class: "muted" }, "No vehicles.");
+  const vq = h("input", { placeholder: "Plate or VIN", "aria-label": "Vehicle plate or VIN" });
+  const vRole = h("select", { "aria-label": "Vehicle role" }, (S.ref.report_vehicle_roles || []).map((x) => h("option", { value: x }, label(x))));
+  const addVehicle = C.edit ? h("div", { class: "row", style: "margin-top:6px" }, h("div", { class: "grow" }, vq), vRole,
+    h("button", { type: "button", onclick: async () => {
+      if (!vq.value.trim()) return;
+      const r2 = await api("GET", `/api/rms/vehicles?q=${encodeURIComponent(vq.value)}`).catch(() => ({ results: [] }));
+      const body = r2.results.length ? { rms_vehicle_id: r2.results[0].id } : { vehicle: { plate: vq.value } };
+      run(() => api("POST", `/api/reports/${id}/vehicles`, { ...body, role: vRole.value }), r2.results.length ? `Linked ${r2.results[0].ref}` : "New vehicle record created");
+    } }, "Add vehicle")) : null;
+  // --- property / arrests / supplements
+  const propTbl = d.property.length ? h("table", {}, h("tbody", {}, d.property.map((p) => h("tr", { class: "click", onclick: () => propertyModal(p.id) },
+    h("td", { class: "mono" }, p.item_number), h("td", {}, p.description), h("td", {}, p.loss_type ? (S.ref.nibrs_loss_types || {})[p.loss_type] : ""),
+    h("td", {}, p.value != null ? `$${p.value}` : ""), h("td", {}, label(p.status))))))
+    : h("div", { class: "muted" }, "No property.");
+  const arrTbl = d.arrests.length ? h("table", {}, h("tbody", {}, d.arrests.map((a) => h("tr", { class: "click", onclick: () => arrestModal(a.id) },
+    h("td", { class: "mono" }, a.arrest_number), h("td", {}, [a.last_name, a.first_name].filter(Boolean).join(", ")), h("td", { class: "mono" }, fmtShort(a.arrested_at))))))
+    : h("div", { class: "muted" }, "No arrests.");
+  const supText = h("textarea", { rows: 3, maxlength: 50000, placeholder: "Supplement: follow-up information (saved permanently, can't be edited)", "aria-label": "Supplement" });
+  const supps = h("div", {}, d.supplements.map((x) => h("div", { class: "sub" }, h("div", { class: "muted" }, `${fmt(x.at)} — ${x.username}`), h("div", { class: "pre" }, x.text))),
+    C.supplement ? h("div", { style: "margin-top:6px" }, supText, h("button", { style: "margin-top:4px", onclick: () => supText.value.trim() && run(() => api("POST", `/api/reports/${id}/supplements`, { text: supText.value }), "Supplement added") }, "Add supplement")) : null);
+  openModal(h("div", {},
+    h("div", { class: "row" }, h("h2", { style: "margin:0" }, `Report ${r.report_number}`), statusBadge(r.status), h("span", { class: "muted" }, label(r.report_type))),
+    h("div", { class: "muted" }, `Author: ${d.author || "?"}`, d.approver ? ` · Approved by ${d.approver} ${fmtShort(r.approved_at)}` : "",
+      d.call ? [" · Call ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); closeModal(); openCall(d.call.id); } }, d.call.call_number)] : "",
+      d.place ? [" · Place ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("places", d.place.id); } }, d.place.ref), " ", flagChips(d.place.flags)] : ""),
+    r.status === "RETURNED" && r.return_reason ? h("div", { class: "problems", role: "alert" }, h("strong", {}, "Returned for changes: "), r.return_reason) : null,
+    flow, problems,
+    h("h3", {}, "Report"), df,
+    h("h3", {}, "Offenses"), offTbl, C.edit ? of : null,
+    h("h3", {}, "People"), pplTbl, addPerson,
+    h("h3", {}, "Vehicles"), vehTbl, addVehicle,
+    h("h3", {}, "Property"), propTbl, can("property.write") ? h("button", { class: "small", style: "margin-top:6px", onclick: () => newPropertyModal({ report_id: id }) }, "+ Add property") : null,
+    h("h3", {}, "Arrests"), arrTbl, can("arrest.write") ? h("button", { class: "small", style: "margin-top:6px", onclick: () => newArrestModal({ report_id: id, call_id: r.call_id }) }, "+ Record arrest") : null,
+    h("h3", {}, "Clearance"), cf,
+    h("h3", {}, `Supplements (${d.supplements.length})`), supps), true);
+}
+
+function arrestFields(a) {
+  a = a || {};
+  return [
+    field("Arrested at", "arrested_at", a.arrested_at || new Date().toISOString(), { type: "datetime-local" }),
+    field("Location", "location", a.location, { max: 200, cls: "wide" }),
+    field("Arrest type (NIBRS)", "arrest_type", a.arrest_type || "O", { options: codeOpts(S.ref.nibrs_arrest_types), blank: false, cls: "wide" }),
+    field("Armed with", "armed_with", a.armed_with || "01", { options: codeOpts(S.ref.nibrs_armed_with), blank: false }),
+    field("Arresting officer", "arresting_officer", a.arresting_officer, { max: 150 }),
+    field("Custody", "custody_status", a.custody_status, { options: S.ref.custody_statuses }),
+    field("Release type / conditions", "release_type", a.release_type, { max: 60 }), field("Bail", "bail", a.bail, { max: 60 }),
+    field("Court", "court", a.court, { max: 120 }), field("Court date", "court_date", a.court_date, { type: "date" }),
+    field("Citation #", "citation_number", a.citation_number, { max: 40 }),
+    field("Juvenile disposition (under 18)", "juvenile_disposition", a.juvenile_disposition, { options: [["H", "Handled within department"], ["R", "Referred to other authorities"]] }),
+    field("Notes", "notes", a.notes, { textarea: true, rows: 3, max: 4000, cls: "full" }),
+  ];
+}
+function chargeFields() {
+  return [field("Charge description *", "description", "", { max: 300, required: true, cls: "wide" }),
+    field("Vermont statute", "statute", "", { max: 120, placeholder: "e.g. 23 V.S.A. § 1201" }),
+    field("NIBRS offense", "offense_code", "", { groups: offenseGroups() }),
+    field("Level", "level", "MISDEMEANOR", { options: S.ref.charge_levels, blank: false })];
+}
+function newArrestModal(opts) {
+  let picked = null;
+  const who = h("div", { class: "muted" }, "Arrestee: not chosen yet");
+  const err = h("div", { class: "error" });
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      if (!picked) { err.textContent = "Choose or create the arrestee first."; return; }
+      const b = formData(f);
+      const charge = { description: b.description, statute: b.statute, offense_code: b.offense_code, level: b.level };
+      for (const k of Object.keys(charge)) delete b[k];
+      try {
+        const r = await api("POST", "/api/arrests", { ...b, ...picked, report_id: opts.report_id || null, call_id: opts.call_id || null, charges: charge.description ? [charge] : [] });
+        toast(`Arrest ${r.arrest_number} recorded`); await refreshAll(); arrestModal(r.id);
+      } catch (ex) { err.textContent = ex.message; }
+    },
+  }, h("div", { class: "grid" }, arrestFields(null)), h("h3", {}, "First charge"), h("div", { class: "grid" }, chargeFields()),
+    h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "primary" }, "Record arrest"), h("button", { type: "button", onclick: closeModal }, "Cancel"), err));
+  openModal(h("div", {}, h("h2", {}, "Record arrest"), h("h3", {}, "Arrestee"), who,
+    personPicker((pick, desc) => { picked = pick; who.textContent = `Arrestee: ${desc}`; who.className = ""; }, { useLabel: "Choose", createLabel: "Create and choose" }),
+    h("h3", {}, "Arrest"), f), true);
+}
+async function arrestModal(id) {
+  let d;
+  try { d = await api("GET", `/api/arrests/${id}`); } catch (e) { toast(e.message, true); return; }
+  const a = d.arrest;
+  const reload = () => arrestModal(id);
+  const ed = can("arrest.write");
+  const f = h("form", { onsubmit: (e) => { e.preventDefault(); const b = formData(f); b.version = a.version; tryAct(() => api("PUT", `/api/arrests/${id}`, b), "Arrest saved", reload); } },
+    h("fieldset", { disabled: !ed, class: "plain" }, h("div", { class: "grid" }, arrestFields(a)), ed ? h("button", { class: "primary", style: "margin-top:6px" }, "Save") : null));
+  const cf = h("form", { onsubmit: (e) => { e.preventDefault(); tryAct(() => api("POST", `/api/arrests/${id}/charges`, formData(cf)), "Charge added", reload); } },
+    h("div", { class: "grid" }, chargeFields()), h("button", { style: "margin-top:6px" }, "Add charge"));
+  openModal(h("div", {},
+    h("div", { class: "row" }, h("h2", { style: "margin:0" }, `Arrest ${a.arrest_number}`), h("span", { class: "grow" }), h("button", { onclick: closeModal }, "Close")),
+    h("div", {}, "Arrestee: ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("persons", d.person.id); } }, `${d.person.ref} ${d.person.description}`),
+      d.person.age != null ? ` · age ${d.person.age} at arrest` : "", " ", flagChips(d.person.flags)),
+    h("div", { class: "muted" }, d.report ? ["Report ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); reportModal(d.report.id); } }, d.report.report_number), " "] : "",
+      d.call ? ["Call ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); closeModal(); openCall(d.call.id); } }, d.call.call_number)] : ""),
+    h("h3", {}, "Charges"), h("table", {}, h("thead", {}, h("tr", {}, ["Charge", "Statute", "NIBRS", "Level", ""].map((t) => h("th", {}, t)))),
+      h("tbody", {}, d.charges.length ? d.charges.map((ch) => h("tr", {}, h("td", {}, ch.description), h("td", {}, ch.statute || ""), h("td", {}, ch.offense_code || ""),
+        h("td", {}, label(ch.level)), h("td", {}, ed ? h("button", { class: "small danger", onclick: () => tryAct(() => api("DELETE", `/api/arrest-charges/${ch.id}`), "Charge removed", reload) }, "remove") : null)))
+        : h("tr", {}, h("td", { colspan: 5, class: "muted" }, "No charges yet.")))),
+    ed ? cf : null, h("h3", {}, "Arrest details"), f), true);
+}
+
+function propertyFields(p) {
+  p = p || {};
+  return [
+    field("Description *", "description", p.description, { max: 300, required: true, cls: "wide" }),
+    field("Class", "property_class", p.property_class || "EVIDENCE", { options: S.ref.property_classes, blank: false }),
+    field("Loss type (NIBRS)", "loss_type", p.loss_type, { options: codeOpts(S.ref.nibrs_loss_types) }),
+    field("Category (NIBRS)", "category", p.category, { options: codeOpts(S.ref.nibrs_property_categories), cls: "wide" }),
+    field("Make", "make", p.make, { max: 60 }), field("Model", "model", p.model, { max: 60 }), field("Serial #", "serial", p.serial, { max: 60 }),
+    field("Quantity", "quantity", p.quantity || 1, { type: "number" }), field("Value ($)", "value", p.value ?? "", { type: "number", step: "0.01" }),
+    field("Owner (person record, e.g. P-12)", "owner_ref", p.owner_person_id ? `P-${p.owner_person_id}` : "", { max: 12 }),
+    field("Recovered", "recovered_at", p.recovered_at, { type: "datetime-local" }),
+    field("Notes", "notes", p.notes, { textarea: true, rows: 2, max: 4000, cls: "full" }),
+  ];
+}
+const propBody = (b) => { b.owner_person_id = b.owner_ref ? Number(String(b.owner_ref).replace(/[^0-9]/g, "")) || null : null; delete b.owner_ref; return b; };
+function newPropertyModal(opts) {
+  const err = h("div", { class: "error" });
+  const inCustody = h("input", { type: "checkbox", checked: true });
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api("POST", "/api/property", { ...propBody(formData(f)), report_id: opts.report_id || null, in_custody: inCustody.checked });
+        toast(`Item ${r.item_number} logged`); propertyModal(r.id);
+      } catch (ex) { err.textContent = ex.message; }
+    },
+  }, h("div", { class: "grid" }, propertyFields(null), field("Storage location", "storage_location", "", { max: 120 }), field("Collected from", "collected_from", "", { max: 150 })),
+    h("label", { class: "check", style: "margin-top:8px" }, inCustody, "In police custody (start the chain of custody). Untick for items only reported, like a stolen bike."),
+    h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "primary" }, "Log item"), h("button", { type: "button", onclick: closeModal }, "Cancel"), err));
+  openModal(h("div", {}, h("h2", {}, "Add property / evidence"), f), true);
+}
+async function propertyModal(id) {
+  let d;
+  try { d = await api("GET", `/api/property/${id}`); } catch (e) { toast(e.message, true); return; }
+  const p = d.item;
+  const reload = () => propertyModal(id);
+  const ed = can("property.write");
+  const f = h("form", { onsubmit: (e) => { e.preventDefault(); const b = propBody(formData(f)); b.version = p.version; tryAct(() => api("PUT", `/api/property/${id}`, b), "Item saved", reload); } },
+    h("fieldset", { disabled: !ed, class: "plain" }, h("div", { class: "grid" }, propertyFields(p)), ed ? h("button", { class: "primary", style: "margin-top:6px" }, "Save") : null));
+  const closedOut = ["RELEASED", "DISPOSED"].includes(p.status);
+  const af = h("form", { onsubmit: (e) => { e.preventDefault(); tryAct(() => api("POST", `/api/property/${id}/custody`, formData(af)), "Custody updated", reload); } },
+    h("div", { class: "grid" },
+      field("Action", "action", "TRANSFERRED", { options: (S.ref.custody_actions || []).filter((x) => x !== "COLLECTED"), blank: false }),
+      field("To (person / agency)", "to_party", "", { max: 150 }), field("Storage location", "location", "", { max: 120 }),
+      field("Note (required for disposal: method and authority)", "note", "", { max: 1000, cls: "wide" })),
+    h("button", { style: "margin-top:6px" }, "Record custody change"));
+  openModal(h("div", {},
+    h("div", { class: "row" }, h("h2", { style: "margin:0" }, `Item ${p.item_number}`), h("span", { class: "badge" }, label(p.status)), h("span", { class: "grow" }), h("button", { onclick: closeModal }, "Close")),
+    h("div", { class: "muted" }, p.storage_location ? `Location: ${p.storage_location} · ` : "",
+      d.report ? ["Report ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); reportModal(d.report.id); } }, d.report.report_number)] : "",
+      d.owner ? [" · Owner ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("persons", d.owner.id); } }, `${d.owner.ref} ${d.owner.description}`)] : ""),
+    h("h3", {}, "Chain of custody"), h("table", {}, h("thead", {}, h("tr", {}, ["When", "Action", "From", "To", "Location", "By", "Note"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, d.custody.length ? d.custody.map((x) => h("tr", {}, h("td", { class: "mono" }, fmt(x.at)), h("td", {}, label(x.action)), h("td", {}, x.from_party || ""),
+        h("td", {}, x.to_party || ""), h("td", {}, x.location || ""), h("td", {}, x.username || ""), h("td", {}, x.note || "")))
+        : h("tr", {}, h("td", { colspan: 7, class: "muted" }, "Not in police custody.")))),
+    ed && !closedOut && p.status !== "NOT_IN_CUSTODY" ? af : null,
+    h("h3", {}, "Details"), f), true);
+}
+
+function caseListView(kind) {
+  const out = h("div", {});
+  const q = h("input", { placeholder: kind === "reports" ? "Report #, title, address or narrative text" : kind === "arrests" ? "Arrest #, name or citation #" : "Item #, description, serial # or location", "aria-label": "Search" });
+  const extra = kind === "reports" ? h("select", { "aria-label": "Status" }, h("option", { value: "" }, "Any status"),
+    ["SUBMITTED", "RETURNED", "DRAFT", "APPROVED"].map((x) => h("option", { value: x }, x === "SUBMITTED" ? "Awaiting approval" : label(x))))
+    : kind === "property" ? h("select", { "aria-label": "Status" }, h("option", { value: "" }, "Any status"),
+      ["IN_CUSTODY", "CHECKED_OUT", "RELEASED", "DISPOSED", "NOT_IN_CUSTODY"].map((x) => h("option", { value: x }, label(x)))) : null;
+  const mine = kind === "reports" ? h("input", { type: "checkbox" }) : null;
+  const run = async (e) => {
+    if (e) e.preventDefault();
+    const qs = new URLSearchParams({ q: q.value, ...(extra && extra.value ? { status: extra.value } : {}), ...(mine && mine.checked ? { mine: "1" } : {}) }).toString();
+    try {
+      const r = await api("GET", `/api/${kind}?${qs}`);
+      const rows = r.results;
+      let head, cells, open;
+      if (kind === "reports") {
+        head = ["Report #", "Title", "Offenses", "Occurred", "Author", "Status", "Clearance"];
+        cells = (x) => [h("td", { class: "mono" }, x.report_number), h("td", {}, x.title || label(x.report_type)), h("td", {}, x.offenses || ""), h("td", { class: "mono" }, fmtShort(x.occurred_from)),
+          h("td", {}, x.author || ""), h("td", {}, statusBadge(x.status)), h("td", {}, label(x.clearance))];
+        open = (x) => reportModal(x.id);
+      } else if (kind === "arrests") {
+        head = ["Arrest #", "Arrestee", "When", "Charges", "Custody"];
+        cells = (x) => [h("td", { class: "mono" }, x.arrest_number), h("td", {}, [x.last_name, x.first_name].filter(Boolean).join(", "), " ", flagChips((x.flags || "").split(",").filter(Boolean))),
+          h("td", { class: "mono" }, fmtShort(x.arrested_at)), h("td", {}, x.charges || ""), h("td", {}, label(x.custody_status || ""))];
+        open = (x) => arrestModal(x.id);
+      } else {
+        head = ["Item #", "Description", "Class", "Serial", "Status", "Location", "Report"];
+        cells = (x) => [h("td", { class: "mono" }, x.item_number), h("td", {}, x.description), h("td", {}, label(x.property_class)), h("td", {}, x.serial || ""),
+          h("td", {}, label(x.status)), h("td", {}, x.storage_location || ""), h("td", { class: "mono" }, x.report_number || "")];
+        open = (x) => propertyModal(x.id);
+      }
+      out.replaceChildren(h("div", { class: "muted", style: "margin:8px 0" }, `${rows.length} found`),
+        h("div", { class: "scroll-x" }, h("table", {}, h("thead", {}, h("tr", {}, head.map((t) => h("th", {}, t)))),
+          h("tbody", {}, rows.map((x) => h("tr", { class: "click", onclick: () => open(x) }, cells(x)))))));
+    } catch (ex) { toast(ex.message, true); }
+  };
+  const newBtn = kind === "reports" && can("report.write") ? h("button", { onclick: () => tryAct(() => api("POST", "/api/reports", {}), null, (r) => { toast(`Report ${r.report_number} started`); reportModal(r.id); }) }, "+ New report")
+    : kind === "arrests" && can("arrest.write") ? h("button", { onclick: () => newArrestModal({}) }, "+ Record arrest")
+      : kind === "property" && can("property.write") ? h("button", { onclick: () => newPropertyModal({}) }, "+ Add property") : null;
+  const form = h("form", { onsubmit: run, class: "row" }, h("div", { class: "grow" }, q), extra,
+    mine ? h("label", { class: "check" }, mine, "Only mine") : null, h("button", { class: "primary" }, "Search"));
+  setTimeout(() => { q.focus(); run(); }, 0);
+  return h("div", { class: "view" }, h("h2", {}, "Records"), h("div", { class: "row", style: "margin-bottom:10px" }, recordTabs(), h("span", { class: "grow" }), newBtn), form, out);
 }

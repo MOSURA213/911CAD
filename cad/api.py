@@ -23,13 +23,17 @@ class ApiError(Exception):
 # Permissions
 # ---------------------------------------------------------------------------
 _BASE_DISPATCH = {"view", "call.create", "call.edit", "call.close", "narrative",
-                  "unit.status.any", "unit.crew", "entity.edit", "time.edit", "alert.send", "rms.view", "rms.edit"}
+                  "unit.status.any", "unit.crew", "entity.edit", "time.edit", "alert.send", "rms.view", "rms.edit",
+                  "report.view"}
+_REPORTING = {"report.view", "report.write", "arrest.write", "property.write"}
 PERMS = {
-    "admin": _BASE_DISPATCH | {"call.reopen", "unit.manage", "export", "audit", "admin"},
-    "supervisor": _BASE_DISPATCH | {"call.reopen", "unit.manage", "export", "audit"},
+    "admin": _BASE_DISPATCH | _REPORTING | {"call.reopen", "unit.manage", "export", "audit", "admin", "report.approve",
+                                            "nibrs"},
+    "supervisor": _BASE_DISPATCH | _REPORTING | {"call.reopen", "unit.manage", "export", "audit", "report.approve",
+                                                 "nibrs"},
     "dispatcher": set(_BASE_DISPATCH),
-    "officer": {"view", "call.create", "narrative", "unit.status.own", "entity.edit", "rms.view", "rms.edit"},
-    "records": {"view", "export", "rms.view", "rms.edit"},
+    "officer": {"view", "call.create", "narrative", "unit.status.own", "entity.edit", "rms.view", "rms.edit"} | _REPORTING,
+    "records": {"view", "export", "rms.view", "rms.edit", "nibrs"} | _REPORTING,
 }
 
 
@@ -159,7 +163,7 @@ def format_number(config, kind, year, n):
 
 
 def validate_number_formats(config):
-    for kind in ("call", "case"):
+    for kind in ("call", "case", "arrest", "property"):
         try:
             a, b = format_number(config, kind, 2026, 1), format_number(config, kind, 2026, 2)
         except (KeyError, ValueError, IndexError) as e:
@@ -172,10 +176,14 @@ def validate_number_formats(config):
 def issue_number(c, app, year, kind):
     """Next unused number of this kind. Skips any number already in use (e.g. after the counter was
     set manually), so a duplicate can never be issued."""
-    col = "call_number" if kind == "call" else "case_number"
+    table, col = {"call": ("calls", "call_number"), "case": ("calls", "case_number"),
+                  "arrest": ("rpt_arrests", "arrest_number"), "property": ("rpt_property", "item_number")}[kind]
     while True:
         num_ = format_number(app.config, kind, year, next_number(c, app.agency_id, year, kind))
-        if not c.execute(f"SELECT 1 FROM calls WHERE {col}=?", (num_,)).fetchone():
+        taken = c.execute(f"SELECT 1 FROM {table} WHERE {col}=?", (num_,)).fetchone()
+        if kind == "case":
+            taken = taken or c.execute("SELECT 1 FROM rpt_reports WHERE report_number=?", (num_,)).fetchone()
+        if not taken:
             return num_
 
 
@@ -351,6 +359,7 @@ def reference(req):
         "disciplines": seed.DISCIPLINES,
         "person_flags": seed.PERSON_FLAGS, "place_flags": seed.PLACE_FLAGS, "vehicle_flags": seed.VEHICLE_FLAGS,
         "place_types": seed.PLACE_TYPES,
+        **__import__("cad.reports", fromlist=["reference"]).reference(),
         "active911": req.app.alerter.public_status() if getattr(req.app, "alerter", None) else {"enabled": False},
         "person_roles": seed.PERSON_ROLES,
         "vehicle_roles": seed.VEHICLE_ROLES,
@@ -1103,6 +1112,15 @@ EXPORT_TABLES = {
     "rms_persons": (None, None),
     "rms_places": (None, None),
     "rms_vehicles": (None, None),
+    "rpt_reports": (None, None),
+    "rpt_offenses": (None, "report"),
+    "rpt_persons": (None, "report"),
+    "rpt_vehicles": (None, "report"),
+    "rpt_supplements": (None, "report"),
+    "rpt_arrests": (None, None),
+    "rpt_charges": (None, "arrest"),
+    "rpt_property": (None, None),
+    "rpt_custody": (None, "property"),
     "audit_log": (None, "at"),
 }
 
@@ -1136,6 +1154,11 @@ def build_export(app, date_from=None, date_to=None):
                 sql += " AND at<=?"
                 args.append(date_to)
             sql += " ORDER BY id"
+        elif filt in ("report", "arrest", "property"):
+            parent = {"report": ("report_id", "rpt_reports"), "arrest": ("arrest_id", "rpt_arrests"),
+                      "property": ("property_id", "rpt_property")}[filt]
+            sql = f"SELECT {sel} FROM {t} WHERE {parent[0]} IN (SELECT id FROM {parent[1]} WHERE agency_id=?) ORDER BY id"
+            args = [aid]
         elif t == "users":
             sql, args = f"SELECT {sel} FROM users WHERE agency_id=? ORDER BY id", [aid]
         else:
@@ -1166,6 +1189,10 @@ Conventions
 * rms_persons / rms_places / rms_vehicles are the master records. call_persons.rms_person_id,
   call_vehicles.rms_vehicle_id and calls.rms_place_id link calls to them. rms_vehicles.owner_person_id
   references rms_persons.id. "flags" is a comma-separated list of caution/hazard codes.
+* rpt_reports are incident reports (report_number = case number); rpt_offenses/rpt_persons/rpt_vehicles/
+  rpt_supplements reference rpt_reports.id. rpt_arrests (+ rpt_charges) and rpt_property (+ rpt_custody, the
+  chain of custody) may reference a report. Offense, location, weapon, victim, loss and property codes are
+  FBI NIBRS values.
 * call_narrative is append-only; entry_type SYSTEM rows are automatic chronology, NOTE rows were typed by users.
 * audit_log is a hash chain (each hash = sha256 of the previous hash and the row). Verify with
   `python manage.py verify-audit` against the original database.
@@ -1269,6 +1296,7 @@ def make_export_zip(app, date_from=None, date_to=None):
         "calls": nested,
         "units": tables["units"], "unit_status_log": tables["unit_status_log"],
         "records": {"persons": tables["rms_persons"], "places": tables["rms_places"], "vehicles": tables["rms_vehicles"]},
+        "reports": {k[4:]: tables[k] for k in tables if k.startswith("rpt_")},
         "call_types": tables["call_types"], "dispositions": tables["dispositions"], "users": tables["users"],
     }
     buf = io.BytesIO()

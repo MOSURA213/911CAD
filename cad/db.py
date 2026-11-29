@@ -308,6 +308,168 @@ CREATE TABLE IF NOT EXISTS rms_vehicles (
 CREATE INDEX IF NOT EXISTS idx_rms_vehicles_plate ON rms_vehicles(agency_id, plate_key);
 CREATE INDEX IF NOT EXISTS idx_rms_vehicles_vin ON rms_vehicles(vin);
 
+-- Incident reports, arrests, property & evidence.
+CREATE TABLE IF NOT EXISTS rpt_reports (
+    id               INTEGER PRIMARY KEY,
+    agency_id        INTEGER NOT NULL REFERENCES agencies(id),
+    report_number    TEXT NOT NULL,
+    call_id          INTEGER REFERENCES calls(id),
+    report_type      TEXT NOT NULL DEFAULT 'INCIDENT',
+    title            TEXT,
+    status           TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','SUBMITTED','RETURNED','APPROVED')),
+    occurred_from    TEXT,
+    occurred_to      TEXT,
+    reported_at      TEXT,
+    location_address TEXT,
+    location_city    TEXT,
+    rms_place_id     INTEGER REFERENCES rms_places(id),
+    narrative        TEXT,
+    offender_unknown INTEGER NOT NULL DEFAULT 0,
+    clearance        TEXT NOT NULL DEFAULT 'OPEN',
+    exceptional_code TEXT,
+    cleared_at       TEXT,
+    author_id        INTEGER NOT NULL REFERENCES users(id),
+    submitted_at     TEXT,
+    approved_by      INTEGER REFERENCES users(id),
+    approved_at      TEXT,
+    return_reason    TEXT,
+    created_at       TEXT NOT NULL,
+    updated_at       TEXT NOT NULL,
+    version          INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (agency_id, report_number)
+);
+CREATE INDEX IF NOT EXISTS idx_rpt_call ON rpt_reports(call_id);
+CREATE INDEX IF NOT EXISTS idx_rpt_status ON rpt_reports(status);
+
+CREATE TABLE IF NOT EXISTS rpt_offenses (
+    id            INTEGER PRIMARY KEY,
+    report_id     INTEGER NOT NULL REFERENCES rpt_reports(id),
+    offense_code  TEXT NOT NULL,
+    statute       TEXT,
+    attempted     TEXT NOT NULL DEFAULT 'C',
+    location_type TEXT,
+    weapons       TEXT,
+    notes         TEXT
+);
+CREATE TABLE IF NOT EXISTS rpt_persons (
+    id            INTEGER PRIMARY KEY,
+    report_id     INTEGER NOT NULL REFERENCES rpt_reports(id),
+    rms_person_id INTEGER REFERENCES rms_persons(id),
+    victim_name   TEXT,
+    role          TEXT NOT NULL,
+    victim_type   TEXT,
+    injury        TEXT,
+    relationship  TEXT,
+    notes         TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_rptp_person ON rpt_persons(rms_person_id);
+CREATE TABLE IF NOT EXISTS rpt_vehicles (
+    id             INTEGER PRIMARY KEY,
+    report_id      INTEGER NOT NULL REFERENCES rpt_reports(id),
+    rms_vehicle_id INTEGER NOT NULL REFERENCES rms_vehicles(id),
+    role           TEXT NOT NULL,
+    notes          TEXT
+);
+-- Supplements are additional narrative by any officer, kept forever (append-only).
+CREATE TABLE IF NOT EXISTS rpt_supplements (
+    id        INTEGER PRIMARY KEY,
+    report_id INTEGER NOT NULL REFERENCES rpt_reports(id),
+    at        TEXT NOT NULL,
+    user_id   INTEGER REFERENCES users(id),
+    username  TEXT,
+    text      TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rpt_arrests (
+    id                   INTEGER PRIMARY KEY,
+    agency_id            INTEGER NOT NULL REFERENCES agencies(id),
+    arrest_number        TEXT NOT NULL,
+    report_id            INTEGER REFERENCES rpt_reports(id),
+    call_id              INTEGER REFERENCES calls(id),
+    rms_person_id        INTEGER NOT NULL REFERENCES rms_persons(id),
+    arrested_at          TEXT NOT NULL,
+    location             TEXT,
+    arrest_type          TEXT NOT NULL DEFAULT 'O',
+    armed_with           TEXT NOT NULL DEFAULT '01',
+    arresting_officer    TEXT,
+    custody_status       TEXT,
+    release_type         TEXT,
+    bail                 TEXT,
+    court                TEXT,
+    court_date           TEXT,
+    citation_number      TEXT,
+    juvenile_disposition TEXT,
+    notes                TEXT,
+    created_by           INTEGER REFERENCES users(id),
+    created_at           TEXT NOT NULL,
+    updated_at           TEXT NOT NULL,
+    version              INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (agency_id, arrest_number)
+);
+CREATE INDEX IF NOT EXISTS idx_arrest_person ON rpt_arrests(rms_person_id);
+CREATE INDEX IF NOT EXISTS idx_arrest_report ON rpt_arrests(report_id);
+CREATE TABLE IF NOT EXISTS rpt_charges (
+    id           INTEGER PRIMARY KEY,
+    arrest_id    INTEGER NOT NULL REFERENCES rpt_arrests(id),
+    statute      TEXT,
+    description  TEXT NOT NULL,
+    offense_code TEXT,
+    level        TEXT NOT NULL DEFAULT 'MISDEMEANOR',
+    counts       INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS rpt_property (
+    id               INTEGER PRIMARY KEY,
+    agency_id        INTEGER NOT NULL REFERENCES agencies(id),
+    item_number      TEXT NOT NULL,
+    report_id        INTEGER REFERENCES rpt_reports(id),
+    property_class   TEXT NOT NULL DEFAULT 'EVIDENCE',
+    loss_type        TEXT,
+    category         TEXT,
+    description      TEXT NOT NULL,
+    make             TEXT,
+    model            TEXT,
+    serial           TEXT,
+    quantity         INTEGER NOT NULL DEFAULT 1,
+    value            REAL,
+    owner_person_id  INTEGER REFERENCES rms_persons(id),
+    recovered_at     TEXT,
+    storage_location TEXT,
+    status           TEXT NOT NULL DEFAULT 'IN_CUSTODY',
+    notes            TEXT,
+    created_by       INTEGER REFERENCES users(id),
+    created_at       TEXT NOT NULL,
+    updated_at       TEXT NOT NULL,
+    version          INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (agency_id, item_number)
+);
+CREATE INDEX IF NOT EXISTS idx_prop_report ON rpt_property(report_id);
+CREATE INDEX IF NOT EXISTS idx_prop_serial ON rpt_property(serial);
+-- Chain of custody: every movement of an item, kept forever (append-only).
+CREATE TABLE IF NOT EXISTS rpt_custody (
+    id          INTEGER PRIMARY KEY,
+    property_id INTEGER NOT NULL REFERENCES rpt_property(id),
+    at          TEXT NOT NULL,
+    action      TEXT NOT NULL,
+    from_party  TEXT,
+    to_party    TEXT,
+    location    TEXT,
+    user_id     INTEGER REFERENCES users(id),
+    username    TEXT,
+    note        TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_custody_prop ON rpt_custody(property_id);
+CREATE TRIGGER IF NOT EXISTS supplements_no_update BEFORE UPDATE ON rpt_supplements
+BEGIN SELECT RAISE(ABORT, 'report supplements are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS supplements_no_delete BEFORE DELETE ON rpt_supplements
+BEGIN SELECT RAISE(ABORT, 'report supplements are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS custody_no_update BEFORE UPDATE ON rpt_custody
+BEGIN SELECT RAISE(ABORT, 'chain of custody is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS custody_no_delete BEFORE DELETE ON rpt_custody
+BEGIN SELECT RAISE(ABORT, 'chain of custody is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS reports_no_delete BEFORE DELETE ON rpt_reports
+BEGIN SELECT RAISE(ABORT, 'reports cannot be deleted'); END;
+CREATE TRIGGER IF NOT EXISTS arrests_no_delete BEFORE DELETE ON rpt_arrests
+BEGIN SELECT RAISE(ABORT, 'arrests cannot be deleted'); END;
+
 -- Outbox for Active911 (and similar) alert emails; sent by a background worker with retries.
 CREATE TABLE IF NOT EXISTS alerts (
     id          INTEGER PRIMARY KEY,
