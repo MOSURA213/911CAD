@@ -314,16 +314,15 @@
   R("GET", "/api/board", (b, q) => {
     need("view");
     if (q.since && Number(q.since) === db.seq) return { seq: db.seq, changed: false };
-    const cutoff = Date.now() - 12 * 3600000;
-    const order = { PENDING: 0, ACTIVE: 1, CLOSED: 2 };
-    const calls = db.calls.filter((c) => c.status !== "CLOSED" || new Date(c.closed_at) >= cutoff)
+    const order = { PENDING: 0, ACTIVE: 1 };
+    const calls = db.calls.filter((c) => c.status !== "CLOSED")
       .map((c) => ({ ...c, caution: callCautions(c).length ? 1 : 0, units: db.callUnits.filter((x) => x.call_id === c.id && !x.cleared_at).map((x) => x.unit_code).join(" ") || null }))
-      .sort((a, b2) => order[a.status] - order[b2.status] || (a.status === "CLOSED" ? 0 : a.priority - b2.priority) || (a.received_at < b2.received_at ? 1 : -1));
+      .sort((a, b2) => order[a.status] - order[b2.status] || a.priority - b2.priority || (a.received_at < b2.received_at ? 1 : -1));
     const units = db.units.filter((u) => u.active).map((u) => {
       const c = u.current_call_id ? getCall(u.current_call_id) : null;
       return { ...u, current_call_number: c && c.call_number, current_call_type: c && c.call_type, current_call_address: c && c.location_address };
     }).sort((a, b2) => (a.status === "OFF_DUTY") - (b2.status === "OFF_DUTY") || a.unit_code.localeCompare(b2.unit_code));
-    return { seq: db.seq, changed: true, calls, units, closed_window_hours: 12 };
+    return { seq: db.seq, changed: true, calls, units };
   });
   R("GET", "/api/calls/search", (b, q) => {
     need("view");
@@ -337,14 +336,19 @@
       if (q.unit && !db.callUnits.some((x) => x.call_id === c.id && x.unit_code === q.unit.toUpperCase())) return false;
       if (q.call_type && c.call_type !== q.call_type) return false;
       if (q.status && c.status !== q.status) return false;
+      if (q.discipline && (c.discipline || "POLICE") !== q.discipline) return false;
       if (q.from && c.received_at < new Date(q.from).toISOString()) return false;
       if (q.to && c.received_at > new Date(q.to).toISOString()) return false;
       return true;
     });
-    rows = rows.sort((a, b2) => (a.received_at < b2.received_at ? 1 : -1)).map((c) => ({ ...c,
+    const limit = Math.min(Number(q.limit) || 200, 1000);
+    const offset = Number(q.offset) || 0;
+    rows = rows.sort((a, b2) => (a.received_at < b2.received_at ? 1 : -1));
+    const more = rows.length > offset + limit;
+    rows = rows.slice(offset, offset + limit).map((c) => ({ ...c,
       units: [...new Set(db.callUnits.filter((x) => x.call_id === c.id).map((x) => x.unit_code))].join(",") || null }));
     audit("SEARCH", "call", null, { ...q, results: rows.length });
-    return { results: rows, limit: 200 };
+    return { results: rows, limit, offset, more };
   });
   R("POST", "/api/calls", (b) => { need("call.create"); const c = createCall(b); bump(); return { id: c.id, call_number: c.call_number }; });
   R("GET", "/api/calls/(\\d+)", (b, q, id) => {

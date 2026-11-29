@@ -301,7 +301,7 @@ async function refreshAll() {
 
 // ---------------------------------------------------------------- shell
 function renderShell() {
-  const views = [["board", "Board"], ["search", "Search"]];
+  const views = [["board", "Board"], ["inactive", "Inactive"], ["search", "Search"]];
   if (can("rms.view")) views.push(["records", "Records"]);
   if (can("admin") || can("unit.manage")) views.push(["admin", "Admin"]);
   if (can("audit")) views.push(["audit", "Audit"]);
@@ -352,6 +352,7 @@ function renderView() {
   if (!main) return;
   if (S.view === "board") renderBoard();
   else if (S.view === "search") main.replaceChildren(searchView());
+  else if (S.view === "inactive") main.replaceChildren(inactiveView());
   else if (S.view === "records") main.replaceChildren(recordsView());
   else if (S.view === "admin") main.replaceChildren(adminView());
   else if (S.view === "audit") main.replaceChildren(auditView());
@@ -399,7 +400,6 @@ function renderBoard() {
   const shown = (x) => S.disc === "ALL" || discOf(x) === S.disc;
   const calls = (S.board.calls || []).filter(shown);
   const open = calls.filter((c) => c.status !== "CLOSED");
-  const closed = calls.filter((c) => c.status === "CLOSED");
   const callRow = (c) => h("tr", { class: `click st-${c.status}` + (c.id === S.callId ? " selected" : ""), onclick: () => openCall(c.id) },
     h("td", {}, h("span", { class: `prio prio-${c.priority}` }, c.priority)),
     h("td", { class: "mono" }, c.call_number),
@@ -418,8 +418,8 @@ function renderBoard() {
       h("span", { class: "grow" }), discFilterBar()),
     h("div", { class: "body" },
       h("table", {}, h("thead", {}, head), h("tbody", {}, open.length ? open.map(callRow) : h("tr", {}, h("td", { colspan: 8, class: "muted" }, "No open calls.")))),
-      h("h3", { style: "padding: 0 8px" }, `Closed — last ${S.board.closed_window_hours || 12} hours`),
-      h("table", {}, h("tbody", {}, closed.length ? closed.map(callRow) : h("tr", {}, h("td", { class: "muted" }, "None."))))));
+      h("div", { class: "muted", style: "padding: 8px" }, "Closed calls: ",
+        h("a", { href: "#", onclick: (e) => { e.preventDefault(); setView("inactive"); } }, "Inactive tab"), ".")));
   const units = (S.board.units || []).filter(shown);
   const unitsPanel = h("section", { class: "panel" },
     h("div", { class: "head" }, h("h2", {}, "Units"),
@@ -858,7 +858,7 @@ function searchView() {
       const qs = new URLSearchParams(Object.entries(d).filter(([, v]) => v)).toString();
       try {
         const r = await api("GET", "/api/calls/search?" + qs);
-        results.replaceChildren(h("div", { class: "muted", style: "margin:8px 0" }, `${r.results.length} result(s)${r.results.length >= r.limit ? " — limit reached, narrow your search" : ""}`),
+        results.replaceChildren(h("div", { class: "muted", style: "margin:8px 0" }, `${r.results.length} result(s)${r.more ? " — limit reached, narrow your search" : ""}`),
           h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Case #", "Received", "Type", "P", "Location", "Caller", "Units", "Status/Disp"].map((t) => h("th", {}, t)))),
             h("tbody", {}, r.results.map((c) => h("tr", { class: "click", onclick: () => openCall(c.id) },
               h("td", { class: "mono" }, c.call_number), h("td", { class: "mono" }, c.case_number || ""), h("td", { class: "mono" }, fmt(c.received_at)),
@@ -876,6 +876,73 @@ function searchView() {
       field("Received from", "from", "", { type: "datetime-local" }), field("Received to", "to", "", { type: "datetime-local" })),
     h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "primary" }, "Search"), h("button", { type: "reset" }, "Clear")));
   return h("div", { class: "view" }, h("h2", {}, "Search calls"), f, results);
+}
+
+// ---------------------------------------------------------------- inactive (closed) calls
+const INACTIVE_RANGES = [["24", "Last 24 hours"], ["72", "Last 3 days"], ["168", "Last 7 days"], ["720", "Last 30 days"], ["all", "All closed calls"], ["custom", "Pick dates…"]];
+function inactiveView() {
+  const st = S.inactive || (S.inactive = { range: "24", disc: S.disc && S.disc !== "ALL" ? S.disc : "", type: "", q: "", from: "", to: "" });
+  const PAGE = 100;
+  const tbody = h("tbody", {});
+  const info = h("span", { class: "muted" });
+  const more = h("button", { style: "display:none", onclick: () => load(true) }, "Show more");
+  let offset = 0;
+  let count = 0;
+  const custom = h("span", { class: "row", style: st.range === "custom" ? "" : "display:none" },
+    h("input", { type: "datetime-local", value: st.from, style: "width:auto", "aria-label": "From", onchange: (e) => { st.from = e.target.value; load(); } }),
+    h("span", { class: "muted" }, "to"),
+    h("input", { type: "datetime-local", value: st.to, style: "width:auto", "aria-label": "To", onchange: (e) => { st.to = e.target.value; load(); } }));
+  const sel = (key, options, onchange) => h("select", { style: "width:auto", onchange: (e) => { st[key] = e.target.value; if (onchange) onchange(); load(); } },
+    options.map(([v, t]) => h("option", { value: v, selected: st[key] === v }, t)));
+  const typeSel = h("select", { style: "width:auto", onchange: (e) => { st.type = e.target.value; load(); } },
+    h("option", { value: "" }, "All call types"),
+    S.ref.call_types.map((t) => h("option", { value: t.code, selected: st.type === t.code }, `${t.code} — ${t.description}`)));
+  let timer = null;
+  const text = h("input", { type: "search", placeholder: "Filter: call #, address, name, narrative…", value: st.q, style: "width:260px",
+    oninput: (e) => { st.q = e.target.value; clearTimeout(timer); timer = setTimeout(load, 400); } });
+  const row = (c) => h("tr", { class: "click", onclick: () => openCall(c.id) },
+    h("td", { class: "mono" }, c.call_number),
+    h("td", { class: "mono hide-sm" }, fmt(c.received_at).slice(0, 16)),
+    h("td", {}, discTag(c), " ", c.call_type),
+    h("td", {}, [c.location_address || c.location_common || "", c.location_city ? `, ${c.location_city}` : ""]),
+    h("td", { class: "mono" }, c.units || ""),
+    h("td", { class: "mono hide-sm" }, c.closed_at ? fmt(c.closed_at).slice(0, 16) : ""),
+    h("td", {}, c.disposition || ""),
+    h("td", { class: "mono hide-sm" }, c.case_number || ""));
+  async function load(append = false) {
+    custom.style.display = st.range === "custom" ? "" : "none";
+    if (!append) { offset = 0; count = 0; }
+    const qs = new URLSearchParams({ status: "CLOSED", limit: PAGE, offset });
+    if (st.range === "custom") {
+      if (st.from) qs.set("from", new Date(st.from).toISOString());
+      if (st.to) qs.set("to", new Date(st.to).toISOString());
+    } else if (st.range !== "all") {
+      qs.set("from", new Date(Date.now() - Number(st.range) * 3600000).toISOString());
+    }
+    if (st.disc) qs.set("discipline", st.disc);
+    if (st.type) qs.set("call_type", st.type);
+    if (st.q.trim()) qs.set("q", st.q.trim());
+    try {
+      const r = await api("GET", "/api/calls/search?" + qs);
+      if (!append) tbody.replaceChildren();
+      tbody.append(...r.results.map(row));
+      count += r.results.length;
+      offset += r.results.length;
+      if (!count) tbody.replaceChildren(h("tr", {}, h("td", { colspan: 8, class: "muted" }, "No closed calls match.")));
+      info.textContent = `${count}${r.more ? "+" : ""} closed call${count === 1 ? "" : "s"}, newest first`;
+      more.style.display = r.more ? "" : "none";
+    } catch (e) { toast(e.message, true); }
+  }
+  load();
+  return h("div", { class: "view" },
+    h("div", { class: "row" }, h("h2", { style: "margin:0" }, "Inactive calls"), info),
+    h("div", { class: "row", style: "margin:8px 0" },
+      sel("range", INACTIVE_RANGES), custom,
+      sel("disc", [["", "All departments"], ["POLICE", "Police"], ["FIRE", "Fire"], ["EMS", "EMS"]]),
+      typeSel, text),
+    h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Received", "Type", "Location", "Units", "Closed", "Disposition", "Case #"]
+      .map((t, i) => h("th", { class: [1, 5, 7].includes(i) ? "hide-sm" : "" }, t)))), tbody),
+    h("div", { class: "row", style: "margin-top:8px" }, more));
 }
 
 // ---------------------------------------------------------------- admin

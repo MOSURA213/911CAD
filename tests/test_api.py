@@ -256,6 +256,24 @@ class CadTest(unittest.TestCase):
             if n.startswith("csv/"):
                 self.assertTrue(z.read(n).decode().split("\n")[0].startswith("id"), n)
 
+    def test_closed_calls_leave_board_and_list_as_inactive(self):
+        a = self.admin
+        ids = [a.call("POST", "/api/calls", {"call_type": "WELFARE", "location_address": f"{n} Inactive Ln"})["id"]
+               for n in range(5)]
+        for i in ids[:4]:
+            a.call("POST", f"/api/calls/{i}/close", {"disposition": "ASSISTED"})
+        board = {c["id"] for c in a.call("GET", "/api/board")["calls"]}
+        self.assertNotIn(ids[0], board)
+        self.assertIn(ids[4], board)  # still open
+        page1 = a.call("GET", "/api/calls/search?status=CLOSED&q=Inactive%20Ln&limit=3")
+        self.assertEqual([c["id"] for c in page1["results"]], ids[3::-1][:3])  # newest first
+        self.assertTrue(page1["more"])
+        page2 = a.call("GET", "/api/calls/search?status=CLOSED&q=Inactive%20Ln&limit=3&offset=3")
+        self.assertEqual([c["id"] for c in page2["results"]], [ids[0]])
+        self.assertFalse(page2["more"])
+        self.assertTrue(page2["results"][0]["closed_at"])
+        a.call("GET", "/api/calls/search?offset=x", expect=400)
+
     def test_archive_folder(self):
         a = self.admin
         r = a.call("POST", "/api/calls", {"call_type": "WELFARE", "location_address": "5 Elm St",

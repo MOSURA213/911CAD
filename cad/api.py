@@ -385,8 +385,6 @@ def board(req):
         return {"seq": seq, "changed": False}
     c = db.conn()
     aid = req.app.agency_id
-    hours = 12
-    cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     calls = rows_to_list(c.execute(
         """SELECT c.id, c.call_number, c.case_number, c.status, c.received_at, c.call_type, c.priority,
                   c.source, c.location_address, c.location_city, c.location_common, c.caller_name,
@@ -399,12 +397,12 @@ def board(req):
                   (SELECT group_concat(unit_code, ' ') FROM call_units cu
                     WHERE cu.call_id = c.id AND cu.cleared_at IS NULL) AS units
            FROM calls c
-           WHERE c.agency_id=? AND (c.status <> 'CLOSED' OR c.closed_at >= ?)
-           ORDER BY CASE c.status WHEN 'PENDING' THEN 0 WHEN 'ACTIVE' THEN 1 ELSE 2 END,
-                    CASE WHEN c.status='CLOSED' THEN NULL ELSE c.priority END, c.received_at DESC""",
-        (aid, cutoff)))
+           WHERE c.agency_id=? AND c.status <> 'CLOSED'
+           ORDER BY CASE c.status WHEN 'PENDING' THEN 0 ELSE 1 END, c.priority, c.received_at DESC""",
+        (aid,)))
     units = rows_to_list(c.execute(BOARD_UNITS_SQL, (aid,)))
-    return {"seq": seq, "changed": True, "calls": calls, "units": units, "closed_window_hours": hours}
+    # Closed calls are not on the board; they're on the Inactive tab (search with status=CLOSED).
+    return {"seq": seq, "changed": True, "calls": calls, "units": units}
 
 
 # ---------------------------------------------------------------------------
@@ -696,16 +694,23 @@ def search_calls(req):
                 args.append(parse_iso(q[key]))
             except ValueError:
                 raise ApiError(400, f"Invalid '{key}' date.")
-    limit = min(int(q.get("limit") or 200), 1000)
+    try:
+        limit = max(1, min(int(q.get("limit") or 200), 1000))
+        offset = max(0, int(q.get("offset") or 0))
+    except ValueError:
+        raise ApiError(400, "Invalid limit or offset.")
     rows = rows_to_list(req.app.db.conn().execute(
         f"""SELECT c.id, c.call_number, c.case_number, c.status, c.received_at, c.call_type, c.priority, c.discipline,
-                   c.location_address, c.location_city, c.caller_name, c.disposition,
+                   c.location_address, c.location_city, c.location_common, c.caller_name, c.disposition, c.closed_at,
                    (SELECT group_concat(DISTINCT unit_code) FROM call_units cu WHERE cu.call_id=c.id) AS units
-            FROM calls c WHERE {' AND '.join(where)} ORDER BY c.received_at DESC LIMIT ?""", args + [limit]))
+            FROM calls c WHERE {' AND '.join(where)} ORDER BY c.received_at DESC, c.id DESC LIMIT ? OFFSET ?""",
+        args + [limit + 1, offset]))
+    more = len(rows) > limit
+    rows = rows[:limit]
     with req.app.db.tx() as wc:
         req.app.db.audit(wc, req.user, req.ip, "SEARCH", "call", None,
-                         {k: v for k, v in q.items() if v and k != "limit"} | {"results": len(rows)})
-    return {"results": rows, "limit": limit}
+                         {k: v for k, v in q.items() if v and k not in ("limit", "offset")} | {"results": len(rows)})
+    return {"results": rows, "limit": limit, "offset": offset, "more": more}
 
 
 # ---------------------------------------------------------------------------

@@ -288,7 +288,7 @@ def build(out):
                                   "still on it are cleared automatically."],
                  ["Fire / EMS call sheet", "On the finished call click <b>Fire call sheet (PDF)</b> or <b>EMS call "
                                            "sheet (PDF)</b>: their usual sheet, already filled in."],
-                 ["Find an old call", "Click <b>Search</b> and look up by name, plate, address, unit or date."],
+                 ["Find an old call", "<b>Inactive</b> lists closed calls, newest first. <b>Search</b> finds any call by name, plate, address or unit."],
                  ["Look up a person, place or vehicle", "Click <b>Records</b>. On a call, click <b>Link</b> next to a "
                                                         "person or vehicle to connect it to their record or create one."],
                  ["Write a report (officers)", "Open the call and click <b>Write report</b>. Fix anything in the yellow "

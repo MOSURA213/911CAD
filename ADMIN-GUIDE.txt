@@ -108,6 +108,10 @@ DAY ONE (about an hour)
        Ambulances also have HOSP (at hospital); fire and EMS units have
        QTRS (available in quarters).
      - All / Police / Fire / EMS buttons above the call list filter the board.
+     - The board shows only open calls. Closed calls are on the INACTIVE
+       tab (last 24 hours by default; pick 3 days, 7 days, 30 days or all,
+       and filter by department, call type or text). Start of shift: check
+       Inactive to see what came in while you were off.
      - EMS calls have Patients / Chief complaint / Destination fields.
      - ACTIVE911: dispatching Fire or EMS units pages those crews
        automatically (one page per department per call). Use "Page Fire" /

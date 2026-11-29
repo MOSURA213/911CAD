@@ -66,6 +66,7 @@ Full installation, TLS, backup and Windows-service instructions are in [docs/DEP
 - **F2** opens a new call. **Esc** closes the open call or dialog. **Ctrl+Enter** saves a narrative entry.
 - Open a call, then use a unit's **DISP / ENR / ONS / TRN / AVL** buttons on the board. Status changes record their times on the call automatically.
 - Officers sign on to their unit from the bar at the top of the screen. They can update their own status, add narrative, add persons and vehicles, create officer-initiated calls, and request case numbers.
+- The **Board** shows only pending and active calls. Closed calls are on the **Inactive** tab: newest first, filtered by time (last 24 hours to all), department, call type or text, so an incoming shift can see everything that happened while they were off.
 - The board refreshes automatically about every 3 seconds on every connected screen.
 - **Print** on a call gives a clean printed call record.
 
