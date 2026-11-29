@@ -1,0 +1,1741 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interim CAD Demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="robots" content="noindex, nofollow">
+<style>
+:root {
+  --bg: #0f141a; --panel: #171e27; --panel2: #1e2732; --line: #2c3846; --text: #e6edf3; --muted: #93a1b0;
+  --accent: #4ea1ff; --danger: #ff5d5d; --warn: #ffb020; --ok: #3ccf7a; --info: #7aa7ff; --violet: #b48cff;
+  --pol: #6fb7ff; --fire: #ff7a45; --ems: #2fd1c2;
+  --input: #0c1116; --p1: #ff4d4d; --p2: #ff9933; --p3: #e6c229; --p4: #6fb7ff; --p5: #8a97a6;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #eef1f5; --panel: #ffffff; --panel2: #f4f6f9; --line: #d3dae3; --text: #17202a; --muted: #5b6875;
+  --accent: #0b63ce; --danger: #c62828; --warn: #b26a00; --ok: #1b8a4b; --info: #2f5fc4; --violet: #6b3fc4;
+  --pol: #1f5fbf; --fire: #c2410c; --ems: #0f7c73;
+  --input: #ffffff; --p1: #d32f2f; --p2: #e06c00; --p3: #a68a00; --p4: #1f73c9; --p5: #6b7785;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+input, select, textarea {
+  background: var(--input); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; min-width: 0;
+}
+textarea { resize: vertical; min-height: 60px; }
+input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+label.check { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: 13px; }
+label.check input { width: auto; }
+button {
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; white-space: nowrap;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+button.small { padding: 2px 8px; font-size: 12px; }
+button:disabled { opacity: .5; cursor: default; }
+a { color: var(--accent); }
+h2 { font-size: 16px; margin: 0 0 10px; }
+h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; }
+.muted { color: var(--muted); }
+.loading { padding: 40px; text-align: center; color: var(--muted); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; }
+.grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.grid .wide { grid-column: span 2; }
+.grid .full { grid-column: 1 / -1; }
+.error { color: var(--danger); }
+
+/* Login */
+.login { max-width: 380px; margin: 10vh auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
+.login h1 { font-size: 18px; margin: 0 0 4px; }
+.login form { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.banner { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+.code { font-family: ui-monospace, Consolas, monospace; background: var(--input); border: 1px solid var(--line); padding: 8px; border-radius: 6px; word-break: break-all; user-select: all; }
+
+/* Shell */
+.shell { display: flex; flex-direction: column; height: 100vh; }
+header.top { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header.top .brand { font-weight: 700; margin-right: 8px; }
+header.top nav { display: flex; gap: 4px; flex-wrap: wrap; }
+header.top nav button.active { border-color: var(--accent); color: var(--accent); }
+header.top .clock { font-family: ui-monospace, Consolas, monospace; font-size: 15px; }
+.conn { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; }
+.conn.bad { background: var(--danger); }
+main { flex: 1; min-height: 0; display: flex; }
+.view { flex: 1; overflow: auto; padding: 12px; }
+
+/* Board */
+.board { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; height: 100%; padding: 12px; overflow: hidden; flex: 1; }
+.panel { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; }
+.panel > .head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.panel > .head h2 { margin: 0; }
+.panel > .body { overflow: auto; flex: 1; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
+td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr.click { cursor: pointer; }
+tr.click:hover td { background: var(--panel2); }
+tr.selected td { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+tr.st-PENDING td:first-child { box-shadow: inset 4px 0 0 var(--danger); }
+tr.st-ACTIVE td:first-child { box-shadow: inset 4px 0 0 var(--ok); }
+tr.st-CLOSED td { color: var(--muted); }
+.prio { display: inline-block; min-width: 24px; text-align: center; border-radius: 4px; font-weight: 700; color: #000; padding: 0 4px; }
+.prio-1 { background: var(--p1); color: #fff; } .prio-2 { background: var(--p2); } .prio-3 { background: var(--p3); }
+.prio-4 { background: var(--p4); } .prio-5 { background: var(--p5); }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid currentColor; }
+.b-PENDING { color: var(--danger); } .b-ACTIVE { color: var(--ok); } .b-CLOSED { color: var(--muted); }
+.elapsed { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.elapsed.late { color: var(--danger); font-weight: 700; }
+.mono { font-family: ui-monospace, Consolas, monospace; }
+
+/* Units */
+.units { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.unit { border: 1px solid var(--line); border-left-width: 6px; border-radius: 6px; padding: 6px 8px; background: var(--panel2); }
+.unit .top { display: flex; align-items: center; gap: 8px; }
+.unit .ucode { font-weight: 700; font-size: 15px; }
+.unit .who { font-size: 12px; color: var(--muted); }
+.unit .btns { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.unit .btns button { padding: 1px 6px; font-size: 11px; }
+.us-AVAILABLE { border-left-color: var(--ok); } .us-DISPATCHED { border-left-color: var(--warn); }
+.us-ENROUTE { border-left-color: var(--info); } .us-ONSCENE { border-left-color: var(--danger); }
+.us-TRANSPORT { border-left-color: var(--violet); } .us-BUSY { border-left-color: var(--p3); }
+.us-OUT_OF_SERVICE { border-left-color: var(--p5); } .us-OFF_DUTY { border-left-color: var(--line); opacity: .7; }
+.st { font-size: 11px; font-weight: 700; }
+.disc { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .04em; padding: 0 4px; border-radius: 3px; border: 1px solid currentColor; vertical-align: 1px; }
+.d-POLICE { color: var(--pol); } .d-FIRE { color: var(--fire); } .d-EMS { color: var(--ems); }
+.us-AT_HOSPITAL { border-left-color: var(--ems); } .us-IN_QUARTERS { border-left-color: var(--ok); }
+.t-AT_HOSPITAL { color: var(--ems); } .t-IN_QUARTERS { color: var(--ok); }
+.discbar button { padding: 2px 8px; }
+.ems-fields[hidden] { display: none; }
+.t-AVAILABLE { color: var(--ok); } .t-DISPATCHED { color: var(--warn); } .t-ENROUTE { color: var(--info); }
+.t-ONSCENE { color: var(--danger); } .t-TRANSPORT { color: var(--violet); } .t-BUSY { color: var(--p3); }
+.t-OUT_OF_SERVICE, .t-OFF_DUTY { color: var(--muted); }
+
+/* Drawer (call detail) & modal */
+.drawer { position: fixed; top: var(--drawer-top, 0px); right: 0; bottom: 0; width: min(860px, 100vw); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -10px 0 30px rgba(0,0,0,.35); display: flex; flex-direction: column; z-index: 20; }
+.drawer > .head { padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.drawer > .head .num { font-size: 18px; font-weight: 700; font-family: ui-monospace, Consolas, monospace; }
+.drawer > .body { overflow: auto; padding: 10px 14px 40px; flex: 1; }
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 30; display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: 4vh 12px; }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: min(820px, 100%); padding: 16px; }
+.narr { display: flex; flex-direction: column; gap: 2px; max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px; background: var(--input); }
+.narr .e { display: grid; grid-template-columns: 150px 90px 1fr; gap: 8px; font-size: 13px; padding: 2px 0; }
+.narr .e.SYSTEM { color: var(--muted); font-style: italic; }
+.narr .e .t { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.narr .e .x { white-space: pre-wrap; word-break: break-word; }
+.sub { border: 1px solid var(--line); border-radius: 6px; padding: 10px; background: var(--panel2); margin-top: 8px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; }
+#toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+#toast .msg { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+#toast .msg.err { border-color: var(--danger); color: var(--danger); }
+.officerbar { background: var(--panel); border-bottom: 1px solid var(--line); padding: 6px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.print-only { display: none; }
+
+/* On wide screens keep the unit board visible to the right of the open call. */
+@media (min-width: 1100px) {
+  .drawer.beside { right: 352px; width: min(900px, calc(100vw - 352px)); border-right: 1px solid var(--line); }
+}
+@media (max-width: 900px) {
+  .board { grid-template-columns: minmax(0, 1fr); overflow: auto; height: auto; }
+  .panel > .body { max-height: none; }
+  .narr .e { grid-template-columns: 1fr; gap: 0; }
+  .hide-sm { display: none; }
+}
+@media print {
+  body { background: #fff; color: #000; }
+  .shell, #toast, .drawer .head button, .no-print, .modal-bg { display: none !important; }
+  .drawer { position: static; width: auto; box-shadow: none; border: 0; background: #fff; }
+  .drawer .body { overflow: visible; }
+  .narr { max-height: none; background: #fff; }
+  .print-only { display: block; }
+  input, select, textarea { border: 0; padding: 0; background: #fff; }
+}
+
+
+/* Demo page: follow the viewer's light/dark setting when no explicit choice is made. */
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg: #eef1f5; --panel: #ffffff; --panel2: #f4f6f9; --line: #d3dae3; --text: #17202a; --muted: #5b6875;
+  --accent: #0b63ce; --danger: #c62828; --warn: #b26a00; --ok: #1b8a4b; --info: #2f5fc4; --violet: #6b3fc4;
+  --pol: #1f5fbf; --fire: #c2410c; --ems: #0f7c73;
+  --input: #ffffff; --p1: #d32f2f; --p2: #e06c00; --p3: #a68a00; --p4: #1f73c9; --p5: #6b7785;
+  color-scheme: light;
+} }
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; }
+#app { flex: 1; min-height: 0; }
+.shell { height: 100%; }
+.demo-ribbon {
+  background: var(--warn); color: #111; font-weight: 600; font-size: 12px; text-align: center;
+  padding-block: 4px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+header.top, .officerbar, .view {
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.board { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.modal-bg { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.drawer { padding-right: env(safe-area-inset-right, 0px); }
+.view table, .panel > .body { overflow-x: auto; }
+
+</style>
+</head>
+<body>
+<div class="demo-ribbon" role="note">DEMO · fictional agency and data · nothing is saved · do not enter real information</div>
+<div id="app"><div class="loading">Loading…</div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* Browser-only stand-in for the Interim CAD server, used by the public demo page.
+   Fictional agency and data only. Everything lives in memory and resets on reload. */
+"use strict";
+(function () {
+  const PASSWORD = "demo";
+  window.CAD_DEMO = {
+    loginHint: [
+      "Demo accounts (password for all: demo):",
+      "dispatch · officer · sergeant · records · admin",
+    ],
+  };
+
+  const iso = (d = new Date()) => new Date(Math.floor(d.getTime() / 1000) * 1000).toISOString().replace(".000Z", "Z");
+  const ago = (min) => iso(new Date(Date.now() - min * 60000));
+  const yy = String(new Date().getFullYear()).slice(2);
+
+  const BASE = ["view", "call.create", "call.edit", "call.close", "narrative", "unit.status.any", "unit.crew", "entity.edit", "time.edit", "alert.send"];
+  const PERMS = {
+    admin: [...BASE, "call.reopen", "unit.manage", "export", "audit", "admin"],
+    supervisor: [...BASE, "call.reopen", "unit.manage", "export", "audit"],
+    dispatcher: BASE,
+    officer: ["view", "call.create", "narrative", "unit.status.own", "entity.edit"],
+    records: ["view", "export"],
+  };
+  const REF = {
+    call_types: [
+      ["ALARM", "Alarm - Burglary/Panic", 2], ["ANIMAL", "Animal Complaint", 4], ["ASSAULT", "Assault", 1],
+      ["ASSIST", "Assist Other Agency", 3], ["BURG", "Burglary", 2], ["CHECK", "Building/Area Check", 5],
+      ["DISTURB", "Disturbance / Noise", 3], ["DOMESTIC", "Domestic Disturbance", 1], ["DUI", "DUI / Impaired Driver", 2],
+      ["FRAUD", "Fraud / Scam", 4], ["LARCENY", "Larceny / Theft", 3], ["MENTAL", "Mental Health Crisis", 1],
+      ["MISSING", "Missing Person", 2], ["MVA", "Motor Vehicle Crash", 2], ["MVAINJ", "Motor Vehicle Crash - Injury", 1],
+      ["PARKING", "Parking Complaint", 5], ["SUSP", "Suspicious Person/Vehicle", 3], ["TRAFFIC", "Traffic Complaint / Hazard", 3],
+      ["TS", "Traffic Stop", 3], ["WELFARE", "Welfare Check", 2], ["911HANG", "911 Hang-up / Open Line", 2], ["OTHER", "Other", 4],
+      ["STRUCT", "Structure Fire", 1, "FIRE"], ["FIREALARM", "Fire Alarm Activation", 2, "FIRE"], ["CO", "CO Alarm / Detector", 2, "FIRE"],
+      ["VEHFIRE", "Vehicle Fire", 2, "FIRE"], ["GAS", "Gas Leak / Odor", 2, "FIRE"], ["EXTRIC", "Extrication / Entrapment", 1, "FIRE"],
+      ["CARDIAC", "Cardiac / Chest Pain", 1, "EMS"], ["BREATH", "Breathing Problem", 1, "EMS"], ["FALL", "Fall", 2, "EMS"],
+      ["UNCON", "Unconscious / Unresponsive", 1, "EMS"], ["SICK", "Sick Person", 3, "EMS"], ["LIFTASSIST", "Lift Assist", 4, "EMS"],
+    ].map(([code, description, default_priority, discipline], i) => ({ id: i + 1, code, description, default_priority, active: 1, discipline: discipline || (code === "MVAINJ" ? "EMS" : "POLICE") })),
+    dispositions: [
+      ["REPORT", "Report Taken"], ["ARREST", "Arrest"], ["CITATION", "Citation Issued"], ["WARNING", "Warning Issued"],
+      ["ADVISED", "Advised / Mediated"], ["ASSISTED", "Assisted"], ["GOA", "Gone on Arrival"], ["UTL", "Unable to Locate"],
+      ["UNFOUNDED", "Unfounded"], ["CANCELLED", "Cancelled"], ["TRANSPORT", "Transported"], ["EXTINGUISHED", "Fire Extinguished"],
+      ["FALSEALARM", "False Alarm"], ["TREATED", "Treated, Not Transported"], ["REFUSAL", "Patient Refused Care / Transport"],
+    ].map(([code, description], i) => ({ id: i + 1, code, description, active: 1 })),
+    priorities: [1, 2, 3, 4, 5],
+    sources: ["911", "PHONE", "RADIO", "WALK_IN", "OFFICER", "ALARM_CO", "OTHER_AGENCY", "OTHER"],
+    unit_statuses: ["AVAILABLE", "IN_QUARTERS", "DISPATCHED", "ENROUTE", "ONSCENE", "TRANSPORT", "AT_HOSPITAL", "BUSY", "OUT_OF_SERVICE", "OFF_DUTY"],
+    call_statuses: ["DISPATCHED", "ENROUTE", "ONSCENE", "TRANSPORT", "AT_HOSPITAL"],
+    unit_types: ["PATROL", "SUPERVISOR", "DETECTIVE", "K9", "TRAFFIC", "ENGINE", "LADDER", "TANKER", "RESCUE", "FIRE_CHIEF", "AMBULANCE_ALS", "AMBULANCE_BLS", "EMS_SUPERVISOR", "OTHER"],
+    unit_type_discipline: { PATROL: "POLICE", SUPERVISOR: "POLICE", DETECTIVE: "POLICE", K9: "POLICE", TRAFFIC: "POLICE", ENGINE: "FIRE", LADDER: "FIRE", TANKER: "FIRE", RESCUE: "FIRE", FIRE_CHIEF: "FIRE", AMBULANCE_ALS: "EMS", AMBULANCE_BLS: "EMS", EMS_SUPERVISOR: "EMS", OTHER: "POLICE" },
+    disciplines: ["POLICE", "FIRE", "EMS"],
+    active911: { enabled: true, disciplines: ["FIRE", "EMS"] },
+    person_roles: ["COMPLAINANT", "CALLER", "VICTIM", "SUSPECT", "WITNESS", "ARRESTEE", "DRIVER", "PASSENGER", "OWNER", "SUBJECT", "MISSING", "PATIENT", "OTHER"],
+    vehicle_roles: ["INVOLVED", "SUSPECT", "VICTIM", "TOWED", "STOLEN", "RECOVERED", "ABANDONED", "OTHER"],
+    roles: ["admin", "supervisor", "dispatcher", "officer", "records"],
+  };
+
+  // ------------------------------------------------------------------ state
+  const db = { seq: 1, users: [], units: [], calls: [], narrative: [], callUnits: [], persons: [], vehicles: [], usl: [], audit: [], alerts: [], counters: { call: 0, case: 0 }, ids: {} };
+  const nextId = (t) => (db.ids[t] = (db.ids[t] || 0) + 1);
+  let session = null;
+
+  const mkUser = (username, full_name, role, badge) => db.users.push({
+    id: nextId("users"), username, full_name, role, badge, active: 1, totp_enabled: 1, must_change_pw: 0, locked: false,
+    last_login_at: ago(60 * 20), created_at: ago(60 * 24 * 10),
+  });
+  mkUser("dispatch", "Dana Dispatcher", "dispatcher", "D12");
+  mkUser("officer", "Ofc. Pat Rowe", "officer", "214");
+  mkUser("sergeant", "Sgt. Lee Marsh", "supervisor", "105");
+  mkUser("records", "Robin Records", "records", null);
+  mkUser("admin", "Alex Admin", "admin", null);
+
+  const mkUnit = (unit_code, unit_type, officer_name, status, officer_user_id = null) => db.units.push({
+    id: nextId("units"), unit_code, description: null, unit_type, status, status_at: ago(40), current_call_id: null,
+    officer_user_id, officer_name, active: 1, discipline: REF.unit_type_discipline[unit_type] || "POLICE",
+  });
+  mkUnit("P1", "PATROL", "Ofc. Kim Hale #211", "AVAILABLE");
+  mkUnit("P2", "PATROL", "Ofc. Pat Rowe #214", "AVAILABLE", 2);
+  mkUnit("P3", "PATROL", "Ofc. Sam Ortiz #220", "AVAILABLE");
+  mkUnit("P4", "PATROL", null, "OFF_DUTY");
+  mkUnit("S1", "SUPERVISOR", "Sgt. Lee Marsh #105", "AVAILABLE", 3);
+  mkUnit("E1", "ENGINE", "Lt. R. Cole + 2", "IN_QUARTERS");
+  mkUnit("L1", "LADDER", "Capt. J. Hart + 1", "IN_QUARTERS");
+  mkUnit("A1", "AMBULANCE_ALS", "Medic D. Shaw / EMT T. Ray", "AVAILABLE");
+  mkUnit("A2", "AMBULANCE_BLS", "EMT K. Lund / EMT M. Ito", "IN_QUARTERS");
+
+  const user = () => session;
+  const sysUser = () => session || db.users[0];
+  function audit(action, entity, entity_id, detail) {
+    const u = session;
+    db.audit.push({ id: db.audit.length + 1, at: iso(), user_id: u ? u.id : null, username: u ? u.username : null, ip: "demo",
+      action, entity: entity || null, entity_id: entity_id == null ? null : String(entity_id), detail: detail ? JSON.stringify(detail) : null });
+  }
+  function narr(call_id, text, entry_type = "NOTE", at = iso(), u = sysUser()) {
+    db.narrative.push({ id: nextId("narr"), call_id, at, user_id: u.id, username: u.username, entry_type, text });
+  }
+  const touch = (c) => { c.updated_at = iso(); c.version += 1; };
+  const bump = () => { db.seq += 1; };
+  const fmtCall = (n) => `${yy}DPD${String(n).padStart(4, "0")}`;
+  const fmtCase = (n) => `${yy}DPD-${String(n).padStart(5, "0")}`;
+
+  class E extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+  const can = (p) => session && PERMS[session.role].includes(p);
+  const need = (p) => { if (!can(p)) { audit("ACCESS_DENIED", "path", p); throw new E(403, "You do not have permission for this action."); } };
+  const getCall = (id) => { const c = db.calls.find((x) => x.id === id); if (!c) throw new E(404, "Call not found."); return c; };
+  const getUnit = (id) => { const u = db.units.find((x) => x.id === id); if (!u) throw new E(404, "Unit not found."); return u; };
+  const clean = (v, upper) => (v === undefined || v === null || String(v).trim() === "" ? null : (upper ? String(v).trim().toUpperCase() : String(v).trim()));
+
+  // ------------------------------------------------------------------ unit status (mirrors server rules)
+  const TIME = { DISPATCHED: "dispatched_at", ENROUTE: "enroute_at", ONSCENE: "onscene_at", TRANSPORT: "transport_at", AT_HOSPITAL: "at_hospital_at" };
+  const LABEL = { DISPATCHED: "dispatched", ENROUTE: "en route", ONSCENE: "on scene", TRANSPORT: "transporting", AT_HOSPITAL: "at hospital" };
+  function page(callId, discipline, kind, note) {
+    if (!REF.active911.disciplines.includes(discipline)) return;
+    if (kind === "AUTO" && db.alerts.some((a) => a.call_id === callId && a.discipline === discipline && a.kind === "AUTO")) return;
+    const a = { id: nextId("alerts"), call_id: callId, discipline, kind, status: "SENT", created_at: iso(), sent_at: iso(), attempts: 1, note: note || null };
+    db.alerts.push(a);
+    const units = db.callUnits.filter((x) => x.call_id === callId && !x.cleared_at && (getUnit(x.unit_id).discipline === discipline)).map((x) => x.unit_code);
+    narr(callId, `Active911 alert sent (${discipline})${units.length ? ": " + units.join(", ") : ""} [simulated in demo]`, "SYSTEM");
+  }
+  function clearFromCall(unit, reason, at) {
+    if (!unit.current_call_id) return;
+    const cu = db.callUnits.find((x) => x.call_id === unit.current_call_id && x.unit_id === unit.id && !x.cleared_at);
+    if (cu) cu.cleared_at = at;
+    narr(unit.current_call_id, `${unit.unit_code} cleared${reason ? ` (${reason})` : ""}`, "SYSTEM", at);
+    touch(getCall(unit.current_call_id));
+  }
+  function setStatus(unit, status, callId, note, at = iso()) {
+    if (!REF.unit_statuses.includes(status)) throw new E(400, "Unknown status.");
+    let newCall = null;
+    if (TIME[status]) {
+      const target = callId || unit.current_call_id;
+      if (!target) throw new E(400, `${status} requires a call.`);
+      const call = getCall(target);
+      if (call.status === "CLOSED") throw new E(409, `Call ${call.call_number} is closed.`);
+      if (unit.current_call_id && unit.current_call_id !== target) clearFromCall(unit, `reassigned to ${call.call_number}`, at);
+      let cu = db.callUnits.find((x) => x.call_id === target && x.unit_id === unit.id && !x.cleared_at);
+      if (!cu) {
+        const primary = !db.callUnits.some((x) => x.call_id === target && !x.cleared_at);
+        cu = { id: nextId("cu"), call_id: target, unit_id: unit.id, unit_code: unit.unit_code, officer_name: unit.officer_name,
+          is_primary: primary ? 1 : 0, dispatched_at: at, enroute_at: null, onscene_at: null, transport_at: null, at_hospital_at: null, cleared_at: null };
+        db.callUnits.push(cu);
+      }
+      if (!cu[TIME[status]]) cu[TIME[status]] = at;
+      if (call.status === "PENDING") call.status = "ACTIVE";
+      narr(target, `${unit.unit_code} ${LABEL[status]}${note ? ": " + note : ""}`, "SYSTEM", at);
+      touch(call);
+      newCall = target;
+      if (status === "DISPATCHED") pendingPages.push([target, unit.discipline]);
+    } else if (unit.current_call_id) {
+      clearFromCall(unit, note || status.replace(/_/g, " ").toLowerCase(), at);
+    }
+    db.usl.push({ id: nextId("usl"), unit_id: unit.id, unit_code: unit.unit_code, call_id: newCall || unit.current_call_id, status, at, note: note || null });
+    unit.status = status; unit.status_at = at; unit.current_call_id = newCall;
+    audit("UNIT_STATUS", "unit", unit.id, { unit: unit.unit_code, to: status });
+  }
+
+  // ------------------------------------------------------------------ calls
+  const CALL_FIELDS = ["location_address", "location_city", "location_cross", "location_common", "location_notes",
+    "caller_name", "caller_phone", "caller_address", "summary", "case_number", "chief_complaint", "destination"];
+  let pendingPages = [];
+  const flushPages = () => { const p = pendingPages; pendingPages = []; for (const [cid, d] of p) page(cid, d, "AUTO"); };
+  function createCall(b, at = iso()) {
+    const type = REF.call_types.find((t) => t.code === clean(b.call_type, true));
+    if (!type) throw new E(400, "'call_type' is required.");
+    const received = b.received_at || at;
+    if (new Date(received) > new Date(Date.now() + 600000)) throw new E(400, "'received_at' cannot be in the future.");
+    db.counters.call += 1;
+    const c = { id: nextId("calls"), call_number: fmtCall(db.counters.call), case_number: null, status: "PENDING",
+      received_at: received, call_type: type.code, priority: Number(b.priority) || type.default_priority, source: b.source || "PHONE",
+      location_lat: null, location_lon: null, disposition: null, closed_at: null, closed_by: null,
+      created_by: sysUser().id, created_at: at, updated_at: at, version: 1 };
+    for (const f of CALL_FIELDS) c[f] = clean(b[f]);
+    c.discipline = b.discipline || type.discipline;
+    c.patient_count = b.patient_count === "" || b.patient_count == null ? null : Number(b.patient_count);
+    db.calls.push(c);
+    narr(c.id, `Call created: ${c.call_type} P${c.priority}${received !== at ? ` (back-entered, received ${received})` : ""}`, "SYSTEM", received);
+    if (clean(b.narrative)) narr(c.id, clean(b.narrative), "NOTE", received);
+    audit("CALL_CREATE", "call", c.id, { call_number: c.call_number });
+    for (const uid of b.assign_units || []) setStatus(getUnit(Number(uid)), "DISPATCHED", c.id, null, at);
+    flushPages();
+    return c;
+  }
+  function closeCall(c, disp, note, at = iso()) {
+    if (!REF.dispositions.some((d) => d.code === disp)) throw new E(400, "'disposition' is required.");
+    for (const u of db.units.filter((x) => x.current_call_id === c.id)) setStatus(u, "AVAILABLE", null, "cleared when call closed", at);
+    Object.assign(c, { status: "CLOSED", disposition: disp, closed_at: at, closed_by: sysUser().id });
+    if (note) narr(c.id, note, "NOTE", at);
+    narr(c.id, `Call closed. Disposition: ${disp}`, "SYSTEM", at);
+    touch(c);
+  }
+
+  // ------------------------------------------------------------------ seed realistic sample activity
+  (function seed() {
+    const old = (min) => new Date(Date.now() - min * 60000);
+    const fake = (min, fn) => fn(iso(old(min)));
+    const unit = (code) => db.units.find((u) => u.unit_code === code);
+    // closed earlier
+    fake(300, (t) => { const c = createCall({ call_type: "PARKING", location_address: "40 Elm St", location_city: "Demo Town", caller_name: "Jordan Pike", caller_phone: "555-0142", narrative: "Vehicle blocking driveway since this morning." }, t);
+      setStatus(unit("P3"), "DISPATCHED", c.id, null, t); setStatus(unit("P3"), "ONSCENE", c.id, null, iso(old(288)));
+      narr(c.id, "Owner located, vehicle moved.", "NOTE", iso(old(280))); closeCall(c, "WARNING", null, iso(old(279))); });
+    fake(190, (t) => { const c = createCall({ call_type: "ALARM", location_address: "12 Mill Rd", location_common: "Riverside Hardware", location_city: "Demo Town", source: "ALARM_CO", narrative: "Rear door zone. Keyholder en route." }, t);
+      setStatus(unit("P1"), "DISPATCHED", c.id, null, t); setStatus(unit("P1"), "ONSCENE", c.id, null, iso(old(183)));
+      narr(c.id, "Building secure, wind-blown door. Keyholder reset alarm.", "NOTE", iso(old(170))); closeCall(c, "UNFOUNDED", null, iso(old(168))); });
+    fake(95, (t) => { const c = createCall({ call_type: "DISTURB", location_address: "40 Elm St", location_city: "Demo Town", caller_name: "Jordan Pike", caller_phone: "555-0142", narrative: "Loud music from upstairs unit." }, t);
+      setStatus(unit("P2"), "DISPATCHED", c.id, null, t); setStatus(unit("P2"), "ONSCENE", c.id, null, iso(old(88)));
+      closeCall(c, "ADVISED", "Tenant advised, music turned down.", iso(old(80))); });
+    // open now
+    fake(14, (t) => { const c = createCall({ call_type: "MVA", priority: 2, location_address: "Main St & State St", location_city: "Demo Town", source: "911", caller_name: "Casey Moore", caller_phone: "555-0187", narrative: "Two vehicles, no injuries reported, partially blocking the eastbound lane." }, t);
+      setStatus(unit("P1"), "DISPATCHED", c.id, null, t); setStatus(unit("P1"), "ENROUTE", c.id, null, iso(old(13))); setStatus(unit("P1"), "ONSCENE", c.id, null, iso(old(8)));
+      narr(c.id, "P1: both drivers out and uninjured. Requesting tow for one vehicle.", "NOTE", iso(old(6)));
+      db.vehicles.push({ id: nextId("veh"), call_id: c.id, role: "INVOLVED", plate: "DMO123", plate_state: "VT", year: "2016", make: "Subaru", model: "Outback", style: "SW", color: "Gray", vin: null, notes: "Front-end damage", created_at: t, updated_at: t, deleted: 0 });
+      db.persons.push({ id: nextId("per"), call_id: c.id, role: "DRIVER", last_name: "Moore", first_name: "Casey", middle_name: null, suffix: null, dob: "1990-05-02", sex: "F", race: null, address: "8 Pine Ln", city: "Demo Town", state: "VT", zip: null, phone: "555-0187", dl_number: null, dl_state: null, height: null, weight: null, notes: null, created_at: t, updated_at: t, deleted: 0 });
+      c.case_number = fmtCase(++db.counters.case); narr(c.id, `Case number assigned: ${c.case_number}`, "SYSTEM", iso(old(5))); });
+    fake(6, (t) => { const c = createCall({ call_type: "WELFARE", location_address: "221 Hill St", location_city: "Demo Town", caller_name: "Morgan Price", caller_phone: "555-0110", narrative: "Daughter has not heard from 81-year-old mother since yesterday. Lives alone." }, t);
+      setStatus(unit("S1"), "DISPATCHED", c.id, null, iso(old(4))); setStatus(unit("S1"), "ENROUTE", c.id, null, iso(old(3))); });
+    fake(9, (t) => { const c = createCall({ call_type: "CARDIAC", location_address: "18 Spring St", location_city: "Demo Town", source: "911", caller_name: "Lee Park", caller_phone: "555-0133", patient_count: 1, chief_complaint: "68 y/o male, chest pain, conscious and breathing", narrative: "Wife reports chest pain for 20 minutes, history of heart problems." }, t);
+      setStatus(unit("A1"), "DISPATCHED", c.id, null, t); flushPages(); setStatus(unit("A1"), "ENROUTE", c.id, null, iso(old(8))); setStatus(unit("A1"), "ONSCENE", c.id, null, iso(old(3))); });
+    fake(4, (t) => { const c = createCall({ call_type: "FIREALARM", location_address: "100 Main St", location_common: "Demo Town Elementary School", location_city: "Demo Town", source: "ALARM_CO", narrative: "General fire alarm, zone 3 east wing. Alarm company calling keyholder." }, t);
+      setStatus(unit("E1"), "DISPATCHED", c.id, null, t); setStatus(unit("L1"), "DISPATCHED", c.id, null, t); flushPages(); setStatus(unit("E1"), "ENROUTE", c.id, null, iso(old(3))); });
+    fake(2, (t) => { createCall({ call_type: "SUSP", location_address: "Lot behind 5 Depot Sq", location_city: "Demo Town", caller_name: "Anonymous", narrative: "Person checking car door handles in the lot. Male, dark jacket, backpack." }, t); });
+    db.audit.length = 0; // start the demo's audit log clean
+    pendingPages = [];
+  })();
+
+  // ------------------------------------------------------------------ routing
+  const routes = [];
+  const R = (m, re, fn, open = false) => routes.push([m, new RegExp("^" + re + "$"), fn, open]);
+
+  R("POST", "/api/login", (b) => {
+    const u = db.users.find((x) => x.username.toLowerCase() === String(b.username || "").toLowerCase() && x.active);
+    if (!u || b.password !== PASSWORD) { audit("LOGIN_FAIL", "user", u ? u.id : null, { username: b.username }); throw new E(401, "Invalid username or password. (Demo password is: demo)"); }
+    if (u.totp_enabled && !b.totp) return { mfa_required: true };
+    if (u.totp_enabled && !/^\d{6}$/.test(b.totp)) throw new E(401, "Invalid authentication code. (Demo: any 6 digits work)");
+    session = u; audit("LOGIN", "user", u.id); return { ok: true };
+  }, true);
+  R("POST", "/api/logout", () => { audit("LOGOUT", "user", session.id); session = null; return { ok: true }; });
+  R("GET", "/api/me", () => ({
+    user: { ...session }, csrf: "demo", permissions: PERMS[session.role], must_change_pw: false, mfa_setup_required: false,
+    agency: { name: "Demo Police Department", ori: "" }, idle_minutes: 30, password_min_length: 12, version: "demo",
+    previous_logon: { at: session.last_login_at, ip: "10.0.0.21", failed_since: 0 },
+  }));
+  R("POST", "/api/me/password", () => { throw new E(400, "Password changes are turned off in the demo."); });
+  R("POST", "/api/me/mfa/begin", () => ({ secret: "DEMODEMODEMODEMODEMODEMODEMODEMO", uri: "otpauth://totp/demo" }));
+  R("POST", "/api/me/mfa/confirm", () => { session.totp_enabled = 1; return { ok: true }; });
+  R("GET", "/api/reference", () => REF);
+  R("GET", "/api/board", (b, q) => {
+    need("view");
+    if (q.since && Number(q.since) === db.seq) return { seq: db.seq, changed: false };
+    const cutoff = Date.now() - 12 * 3600000;
+    const order = { PENDING: 0, ACTIVE: 1, CLOSED: 2 };
+    const calls = db.calls.filter((c) => c.status !== "CLOSED" || new Date(c.closed_at) >= cutoff)
+      .map((c) => ({ ...c, units: db.callUnits.filter((x) => x.call_id === c.id && !x.cleared_at).map((x) => x.unit_code).join(" ") || null }))
+      .sort((a, b2) => order[a.status] - order[b2.status] || (a.status === "CLOSED" ? 0 : a.priority - b2.priority) || (a.received_at < b2.received_at ? 1 : -1));
+    const units = db.units.filter((u) => u.active).map((u) => {
+      const c = u.current_call_id ? getCall(u.current_call_id) : null;
+      return { ...u, current_call_number: c && c.call_number, current_call_type: c && c.call_type, current_call_address: c && c.location_address };
+    }).sort((a, b2) => (a.status === "OFF_DUTY") - (b2.status === "OFF_DUTY") || a.unit_code.localeCompare(b2.unit_code));
+    return { seq: db.seq, changed: true, calls, units, closed_window_hours: 12 };
+  });
+  R("GET", "/api/calls/search", (b, q) => {
+    need("view");
+    const has = (v, s) => v && String(v).toLowerCase().includes(s.toLowerCase());
+    let rows = db.calls.filter((c) => {
+      if (q.q && !(has(c.call_number, q.q) || has(c.case_number, q.q) || has(c.location_address, q.q) || has(c.caller_name, q.q) ||
+        db.narrative.some((n) => n.call_id === c.id && has(n.text, q.q)))) return false;
+      if (q.address && !(has(c.location_address, q.address) || has(c.location_common, q.address))) return false;
+      if (q.name && !(has(c.caller_name, q.name) || db.persons.some((p) => p.call_id === c.id && !p.deleted && (has(p.last_name, q.name) || has(p.first_name, q.name))))) return false;
+      if (q.plate && !db.vehicles.some((v) => v.call_id === c.id && !v.deleted && has((v.plate || "").replace(/[\s-]/g, ""), q.plate.replace(/[\s-]/g, "")))) return false;
+      if (q.unit && !db.callUnits.some((x) => x.call_id === c.id && x.unit_code === q.unit.toUpperCase())) return false;
+      if (q.call_type && c.call_type !== q.call_type) return false;
+      if (q.status && c.status !== q.status) return false;
+      if (q.from && c.received_at < new Date(q.from).toISOString()) return false;
+      if (q.to && c.received_at > new Date(q.to).toISOString()) return false;
+      return true;
+    });
+    rows = rows.sort((a, b2) => (a.received_at < b2.received_at ? 1 : -1)).map((c) => ({ ...c,
+      units: [...new Set(db.callUnits.filter((x) => x.call_id === c.id).map((x) => x.unit_code))].join(",") || null }));
+    audit("SEARCH", "call", null, { ...q, results: rows.length });
+    return { results: rows, limit: 200 };
+  });
+  R("POST", "/api/calls", (b) => { need("call.create"); const c = createCall(b); bump(); return { id: c.id, call_number: c.call_number }; });
+  R("GET", "/api/calls/(\\d+)", (b, q, id) => {
+    need("view");
+    const c = getCall(id);
+    audit("CALL_VIEW", "call", id);
+    return {
+      call: { ...c },
+      narrative: db.narrative.filter((n) => n.call_id === id).sort((a, b2) => (a.at < b2.at ? -1 : a.at > b2.at ? 1 : a.id - b2.id)),
+      units: db.callUnits.filter((x) => x.call_id === id),
+      persons: db.persons.filter((p) => p.call_id === id && !p.deleted),
+      vehicles: db.vehicles.filter((v) => v.call_id === id && !v.deleted),
+      alerts: db.alerts.filter((a) => a.call_id === id),
+      prior_at_address: c.location_address ? db.calls.filter((x) => x.id !== id && (x.location_address || "").toLowerCase() === c.location_address.toLowerCase())
+        .map(({ id: pid, call_number, received_at, call_type, disposition }) => ({ id: pid, call_number, received_at, call_type, disposition })) : [],
+    };
+  });
+  R("PUT", "/api/calls/(\\d+)", (b, q, id) => {
+    need("call.edit");
+    const c = getCall(id);
+    if (c.status === "CLOSED" && !can("call.reopen")) throw new E(409, "Call is closed. A supervisor must make changes.");
+    if (b.version != null && Number(b.version) !== c.version) throw new E(409, "This call was changed by someone else. Reload and try again.");
+    const changes = [];
+    if ("patient_count" in b) c.patient_count = b.patient_count === "" || b.patient_count == null ? null : Number(b.patient_count);
+    if (b.discipline && b.discipline !== c.discipline) { changes.push(`discipline: ${c.discipline} → ${b.discipline}`); c.discipline = b.discipline; }
+    for (const f of [...CALL_FIELDS, "call_type", "priority", "source"]) {
+      if (!(f in b)) continue;
+      const v = f === "priority" ? Number(b[f]) : clean(b[f], f === "call_type");
+      if (v !== c[f] && !(v === null && !c[f])) { if (["call_type", "priority", "location_address"].includes(f)) changes.push(`${f.replace("location_", "")}: ${c[f] || "—"} → ${v || "—"}`); c[f] = v; }
+    }
+    if (b.received_at && b.received_at !== c.received_at) { changes.push(`received_at: ${c.received_at} → ${b.received_at}`); c.received_at = b.received_at; }
+    if (changes.length) narr(id, "Changed " + changes.join("; "), "SYSTEM");
+    touch(c); bump(); audit("CALL_UPDATE", "call", id);
+    return { ok: true, version: c.version };
+  });
+  R("POST", "/api/calls/(\\d+)/narrative", (b, q, id) => {
+    need("narrative"); const c = getCall(id); const t = clean(b.text);
+    if (!t) throw new E(400, "'text' is required.");
+    narr(id, t); touch(c); bump(); audit("NARRATIVE_ADD", "call", id); return { ok: true };
+  });
+  R("POST", "/api/calls/(\\d+)/case-number", (b, q, id) => {
+    need("narrative"); const c = getCall(id);
+    if (c.case_number) throw new E(409, `Call already has case number ${c.case_number}.`);
+    c.case_number = fmtCase(++db.counters.case); narr(id, `Case number assigned: ${c.case_number}`, "SYSTEM"); touch(c); bump();
+    audit("CASE_NUMBER", "call", id); return { case_number: c.case_number };
+  });
+  R("POST", "/api/calls/(\\d+)/close", (b, q, id) => {
+    need("call.close"); const c = getCall(id);
+    if (c.status === "CLOSED") throw new E(409, "Call is already closed.");
+    closeCall(c, clean(b.disposition, true), clean(b.note)); bump(); audit("CALL_CLOSE", "call", id); return { ok: true };
+  });
+  R("POST", "/api/calls/(\\d+)/reopen", (b, q, id) => {
+    need("call.reopen"); const c = getCall(id);
+    if (!clean(b.reason)) throw new E(400, "'reason' is required.");
+    narr(id, `Call reopened (was ${c.disposition}): ${b.reason}`, "SYSTEM");
+    Object.assign(c, { status: "ACTIVE", closed_at: null, closed_by: null }); touch(c); bump(); audit("CALL_REOPEN", "call", id); return { ok: true };
+  });
+  const ENT = { persons: ["persons", "Person"], vehicles: ["vehicles", "Vehicle"] };
+  for (const kind of ["persons", "vehicles"]) {
+    R("POST", `/api/calls/(\\d+)/${kind}`, (b, q, id) => {
+      need("entity.edit"); const c = getCall(id);
+      if (!clean(b.role)) throw new E(400, "'role' is required.");
+      if (b.dob && !/^\d{4}-\d{2}-\d{2}$/.test(b.dob)) throw new E(400, "Date of birth must be YYYY-MM-DD.");
+      const rec = { id: nextId(kind), call_id: id, created_at: iso(), updated_at: iso(), deleted: 0 };
+      for (const [k, v] of Object.entries(b)) rec[k] = clean(v, ["plate", "plate_state", "state", "dl_state", "vin", "role"].includes(k));
+      db[kind].push(rec);
+      const desc = kind === "persons" ? [rec.last_name, rec.first_name].filter(Boolean).join(", ") : [rec.plate || "no plate", rec.plate_state, rec.color, rec.make, rec.model].filter(Boolean).join(" ");
+      narr(id, `${ENT[kind][1]} added (${rec.role}): ${desc}`, "SYSTEM"); touch(c); bump(); audit(`${ENT[kind][1].toUpperCase()}_ADD`, kind, rec.id);
+      return { id: rec.id };
+    });
+    const upd = (b, q, id, method) => {
+      need("entity.edit");
+      const rec = db[kind].find((x) => x.id === id && !x.deleted); if (!rec) throw new E(404, "Not found.");
+      if (method === "DELETE") { rec.deleted = 1; narr(rec.call_id, `${ENT[kind][1]} record #${id} removed`, "SYSTEM"); }
+      else for (const [k, v] of Object.entries(b)) rec[k] = clean(v, ["plate", "plate_state", "state", "dl_state", "vin", "role"].includes(k));
+      touch(getCall(rec.call_id)); bump(); audit(`${ENT[kind][1].toUpperCase()}_${method === "DELETE" ? "DELETE" : "UPDATE"}`, kind, id); return { ok: true };
+    };
+    R("PUT", `/api/${kind}/(\\d+)`, (b, q, id) => upd(b, q, id, "PUT"));
+    R("DELETE", `/api/${kind}/(\\d+)`, (b, q, id) => upd(b, q, id, "DELETE"));
+  }
+  R("PUT", "/api/call-units/(\\d+)", (b, q, id) => {
+    need("time.edit"); const cu = db.callUnits.find((x) => x.id === id); if (!cu) throw new E(404, "Not found.");
+    const ch = [];
+    for (const f of ["dispatched_at", "enroute_at", "onscene_at", "transport_at", "cleared_at"]) {
+      if (!(f in b)) continue;
+      if (f === "cleared_at" && !b[f] && cu.cleared_at) throw new E(400, "Cannot un-clear a unit; dispatch it again instead.");
+      if ((b[f] || null) !== cu[f]) { ch.push(`${f.replace("_at", "")} ${cu[f] || "—"} → ${b[f] || "—"}`); cu[f] = b[f] || null; }
+    }
+    if (ch.length) narr(cu.call_id, `${cu.unit_code} times corrected: ${ch.join("; ")}`, "SYSTEM");
+    touch(getCall(cu.call_id)); bump(); return { ok: true };
+  });
+  R("POST", "/api/units/(\\d+)/status", (b, q, id) => {
+    const u = getUnit(id);
+    if (!can("unit.status.any")) {
+      if (!(can("unit.status.own") && u.officer_user_id === session.id)) throw new E(403, "You can only change the status of the unit you are signed on to.");
+      if (b.call_id && b.status === "DISPATCHED") throw new E(403, "Officers cannot dispatch; use ENROUTE or ONSCENE to attach to a call.");
+    }
+    setStatus(u, String(b.status || "").toUpperCase(), b.call_id ? Number(b.call_id) : null, clean(b.note)); flushPages(); bump(); return { ok: true };
+  });
+  R("POST", "/api/units/(\\d+)/signon", (b, q, id) => {
+    const u = getUnit(id);
+    if (can("unit.crew") && "officer_name" in b) { u.officer_name = clean(b.officer_name); u.officer_user_id = null; }
+    else {
+      for (const p of db.units) if (p.officer_user_id === session.id && p.id !== id) { p.officer_user_id = null; p.officer_name = null; }
+      u.officer_user_id = session.id; u.officer_name = session.full_name + (session.badge ? ` #${session.badge}` : "");
+    }
+    if (u.officer_name && u.status === "OFF_DUTY") setStatus(u, "AVAILABLE", null, "on duty");
+    bump(); return { ok: true };
+  });
+  R("POST", "/api/units/(\\d+)/signoff", (b, q, id) => {
+    const u = getUnit(id);
+    if (!can("unit.crew") && u.officer_user_id !== session.id) throw new E(403, "Not permitted.");
+    if (u.status !== "OFF_DUTY") setStatus(u, "OFF_DUTY", null, "off duty");
+    u.officer_name = null; u.officer_user_id = null; bump(); return { ok: true };
+  });
+  R("GET", "/api/units/(\\d+)/history", (b, q, id) => ({
+    history: db.usl.filter((x) => x.unit_id === id).slice().reverse().map((x) => ({ ...x, call_number: x.call_id ? getCall(x.call_id).call_number : null })),
+  }));
+  R("GET", "/api/admin/users", () => { need("admin"); return { users: db.users.map((u) => ({ ...u })) }; });
+  R("POST", "/api/admin/users", (b) => {
+    need("admin");
+    if (!clean(b.username) || !clean(b.full_name)) throw new E(400, "Username and full name are required.");
+    if (db.users.some((u) => u.username.toLowerCase() === b.username.toLowerCase())) throw new E(409, "Username already exists.");
+    db.users.push({ id: nextId("users"), username: b.username, full_name: b.full_name, role: b.role, badge: clean(b.badge), active: 1,
+      totp_enabled: 0, must_change_pw: 1, locked: false, last_login_at: null, created_at: iso() });
+    return { ok: true };
+  });
+  R("PUT", "/api/admin/users/(\\d+)", (b, q, id) => {
+    need("admin"); const u = db.users.find((x) => x.id === id);
+    if (b.action === "update") {
+      if (id === session.id && (b.active === false || (b.role && b.role !== "admin"))) throw new E(400, "You cannot deactivate or demote your own account.");
+      if ("role" in b) u.role = b.role; if ("active" in b) u.active = b.active ? 1 : 0;
+    } else if (b.action === "reset_mfa") u.totp_enabled = 0;
+    else if (b.action === "reset_password") u.must_change_pw = 1;
+    else if (b.action === "unlock") u.locked = false;
+    audit("USER_" + String(b.action).toUpperCase(), "user", id); return { ok: true };
+  });
+  R("GET", "/api/admin/units", () => { need("unit.manage"); return { units: db.units.map((u) => ({ ...u })) }; });
+  R("POST", "/api/admin/units", (b) => {
+    need("unit.manage"); const code = clean(b.unit_code, true);
+    if (!code) throw new E(400, "'unit_code' is required.");
+    if (db.units.some((u) => u.unit_code === code)) throw new E(409, "Unit code already exists.");
+    mkUnit(code, b.unit_type || "PATROL", null, "OFF_DUTY"); db.units[db.units.length - 1].description = clean(b.description); bump(); return { ok: true };
+  });
+  R("PUT", "/api/admin/units/(\\d+)", (b, q, id) => {
+    need("unit.manage"); const u = getUnit(id);
+    if (b.active === false && u.current_call_id) throw new E(409, "Clear the unit from its call before deactivating it.");
+    if ("active" in b) u.active = b.active ? 1 : 0; bump(); return { ok: true };
+  });
+  for (const [path, key] of [["call-types", "call_types"], ["dispositions", "dispositions"]]) {
+    R("GET", `/api/admin/${path}`, () => { need("admin"); return { items: REF[key] }; });
+    R("POST", `/api/admin/${path}`, (b) => {
+      need("admin"); const code = clean(b.code, true);
+      if (!code || !clean(b.description)) throw new E(400, "Code and description are required.");
+      const ex = REF[key].find((x) => x.code === code);
+      const rec = { code, description: b.description, active: b.active === false ? 0 : 1, ...(key === "call_types" ? { default_priority: Number(b.default_priority) || 3 } : {}) };
+      if (ex) Object.assign(ex, rec); else REF[key].push({ id: REF[key].length + 1, ...rec });
+      return { ok: true };
+    });
+  }
+  R("GET", "/api/audit", (b, q) => {
+    need("audit");
+    let rows = db.audit.slice().reverse();
+    for (const k of ["action", "entity", "entity_id"]) if (q[k]) rows = rows.filter((r) => r[k] === q[k]);
+    if (q.username) rows = rows.filter((r) => (r.username || "").toLowerCase() === q.username.toLowerCase());
+    return { entries: rows.slice(0, Number(q.limit) || 200), chain_ok: true, chain_rows: db.audit.length, chain_first_bad_id: null };
+  });
+  R("POST", "/api/calls/(\\d+)/alert", (b, q, id) => {
+    need("alert.send"); getCall(id);
+    if (!REF.active911.disciplines.includes(b.discipline)) throw new E(400, "'discipline' must be one of: FIRE, EMS.");
+    page(id, b.discipline, "MANUAL", clean(b.note)); touch(getCall(id)); bump(); return { ok: true };
+  });
+  R("GET", "/api/alerts/status", () => ({ enabled: true, disciplines: REF.active911.disciplines, sent: db.alerts.length, pending: 0, failed: 0,
+    last_sent: db.alerts.length ? db.alerts[db.alerts.length - 1].sent_at : null, last_error: null }));
+  R("GET", "/api/archive/status", () => ({ enabled: true, dir: "I:\\CAD\\Calls (simulated in demo)", last_ok: iso(), last_error: null,
+    written_total: db.calls.length * 2, calls_total: db.calls.length, calls_not_yet_archived: 0 }));
+  R("POST", "/api/archive/run", () => ({ ok: true }));
+
+  // ------------------------------------------------------------------ fetch shim
+  const json = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
+  const realFetch = window.fetch ? window.fetch.bind(window) : null;
+  window.fetch = async function (input, init = {}) {
+    const url = new URL(typeof input === "string" ? input : input.url, location.href);
+    if (!url.pathname.startsWith("/api/")) return realFetch(input, init);
+    await new Promise((r) => setTimeout(r, 40)); // feel like a network round trip
+    const method = (init.method || "GET").toUpperCase();
+    const body = init.body ? JSON.parse(init.body) : {};
+    const q = Object.fromEntries(url.searchParams.entries());
+    for (const [m, re, fn, open] of routes) {
+      if (m !== method) continue;
+      const match = url.pathname.match(re);
+      if (!match) continue;
+      if (!open && !session) return json(401, { error: "Not signed in", code: "AUTH" });
+      try {
+        return json(200, fn(body, q, ...match.slice(1).map(Number), method) ?? { ok: true });
+      } catch (e) {
+        if (e instanceof E) return json(e.status, { error: e.message });
+        console.error(e);
+        return json(500, { error: "Demo error: " + e.message });
+      }
+    }
+    return json(404, { error: "Not found" });
+  };
+})();
+
+</script>
+<script>
+/* Interim CAD - browser client. No external dependencies. All text is inserted via textContent (no innerHTML). */
+"use strict";
+
+const S = {
+  me: null, ref: null, board: { calls: [], units: [] }, seq: null, view: "board",
+  callId: null, detail: null, pollTimer: null, lastActivity: Date.now(), connOk: true,
+};
+
+// ---------------------------------------------------------------- helpers
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "style") el.style.cssText = v; // CSSOM is allowed under the strict CSP
+    else if (k === "value") el.value = v;
+    else if (k === "checked") el.checked = !!v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const $ = (sel, root = document) => root.querySelector(sel);
+const DEMO = window.CAD_DEMO || null; // set only by the browser-only demo build
+function store(key, value) {
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    localStorage.setItem(key, value);
+  } catch (_) { /* storage blocked: fine */ }
+  return null;
+}
+// In-page dialogs (browser prompt()/confirm() are blocked in some kiosk and embedded browsers).
+function ask(title, { input = null, okLabel = "OK", danger = false } = {}) {
+  return new Promise((resolve) => {
+    const field_ = input ? h("input", { type: input.type || "text", value: "", autocomplete: "off", required: !input.optional }) : null;
+    const done = (v) => { closeModal(); resolve(v); };
+    const f = h("form", { onsubmit: (e) => { e.preventDefault(); done(input ? (field_.value.trim() || (input.optional ? "" : null)) : true); } },
+      h("h2", {}, title),
+      input ? h("label", {}, input.label, field_) : null,
+      h("div", { class: "row", style: "margin-top:12px" },
+        h("button", { class: danger ? "danger" : "primary" }, okLabel),
+        h("button", { type: "button", onclick: () => done(input ? null : false) }, "Cancel")));
+    openModal(f);
+  });
+}
+const pad = (n) => String(n).padStart(2, "0");
+function fmt(iso, withDate = true) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const t = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return withDate ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${t}` : t;
+}
+function fmtShort(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const today = new Date();
+  return d.toDateString() === today.toDateString() ? fmt(iso, false) : `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function elapsed(iso) {
+  const m = Math.floor((Date.now() - new Date(iso)) / 60000);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${pad(m % 60)}`;
+}
+function toLocalInput(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function fromLocalInput(v) { return v ? new Date(v).toISOString() : null; }
+const can = (p) => S.me && S.me.permissions.includes(p);
+const label = (s) => String(s || "").replace(/_/g, " ");
+function toast(msg, err = false) {
+  const m = h("div", { class: "msg" + (err ? " err" : "") }, msg);
+  $("#toast").append(m);
+  setTimeout(() => m.remove(), err ? 6000 : 3000);
+}
+function formData(form) {
+  const out = {};
+  for (const el of form.elements) {
+    if (!el.name) continue;
+    if (el.type === "checkbox") out[el.name] = el.checked;
+    else if (el.type === "datetime-local") out[el.name] = fromLocalInput(el.value);
+    else out[el.name] = el.value;
+  }
+  return out;
+}
+function field(lbl, name, value, opts = {}) {
+  let input;
+  const mkOpt = (o) => {
+    const [v, t] = Array.isArray(o) ? o : [o, label(o)];
+    return h("option", { value: v, selected: String(v) === String(value ?? "") }, t);
+  };
+  if (opts.groups) {
+    input = h("select", { name, required: opts.required },
+      opts.blank !== false ? h("option", { value: "" }, opts.blank || "") : null,
+      opts.groups.filter(([, items]) => items.length).map(([g, items]) => h("optgroup", { label: g }, items.map(mkOpt))));
+  } else if (opts.options) {
+    input = h("select", { name, required: opts.required },
+      opts.blank !== false ? h("option", { value: "" }, opts.blank || "") : null,
+      opts.options.map(mkOpt));
+  } else if (opts.textarea) {
+    input = h("textarea", { name, rows: opts.rows || 3, maxlength: opts.max }, value ?? "");
+  } else {
+    input = h("input", {
+      name, type: opts.type || "text", value: opts.type === "datetime-local" ? toLocalInput(value) : (value ?? ""),
+      required: opts.required, maxlength: opts.max, placeholder: opts.placeholder, autocomplete: opts.autocomplete || "off",
+      step: opts.step, inputmode: opts.inputmode,
+    });
+  }
+  return h("label", { class: opts.cls }, lbl, input);
+}
+
+// ---------------------------------------------------------------- API
+async function api(method, path, body, opts = {}) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (S.me && S.me.csrf) headers["X-CSRF-Token"] = S.me.csrf;
+  if (opts.background) headers["X-Background"] = "1";
+  let res;
+  try {
+    res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, credentials: "same-origin" });
+  } catch (e) {
+    setConn(false);
+    throw new Error("Cannot reach the CAD server. Check the network. Use paper logs until it is back.");
+  }
+  setConn(true);
+  let data = {};
+  try { data = await res.json(); } catch (_) { /* ignore */ }
+  if (res.status === 401 && path !== "/api/login") {
+    stopPolling();
+    S.me = null;
+    renderLogin("Your session ended (signed out or inactive). Please sign in again.");
+    throw new Error("Not signed in");
+  }
+  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+  return data;
+}
+function setConn(ok) {
+  S.connOk = ok;
+  const dot = $("#conn");
+  if (dot) { dot.classList.toggle("bad", !ok); dot.title = ok ? "Connected" : "Connection lost"; }
+}
+async function act(fn, okMsg) {
+  try { const r = await fn(); if (okMsg) toast(okMsg); await refreshAll(); return r; }
+  catch (e) { if (e.message !== "Not signed in") toast(e.message, true); return null; }
+}
+
+// ---------------------------------------------------------------- auth screens
+function renderLogin(message) {
+  closeDrawer();
+  const app = $("#app");
+  let needCode = false;
+  const err = h("div", { class: "error" }, message || "");
+  const codeField = h("label", { style: "display:none" }, "Authenticator code",
+    h("input", { name: "totp", inputmode: "numeric", autocomplete: "one-time-code", maxlength: 6 }));
+  const form = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      err.textContent = "";
+      const d = formData(form);
+      try {
+        const r = await api("POST", "/api/login", { username: d.username, password: d.password, totp: needCode ? d.totp : undefined });
+        if (r.mfa_required) {
+          needCode = true; codeField.style.display = ""; codeField.querySelector("input").focus();
+          return;
+        }
+        await boot();
+      } catch (ex) { err.textContent = ex.message; }
+    },
+  },
+    field("Username", "username", "", { required: true, autocomplete: "username" }),
+    h("label", {}, "Password", h("input", { name: "password", type: "password", required: true, autocomplete: "current-password" })),
+    codeField,
+    h("button", { class: "primary", type: "submit" }, "Sign in"),
+    err);
+  app.replaceChildren(h("div", { class: "login" },
+    h("h1", {}, "Interim CAD"),
+    h("div", { class: "muted" }, "Authorized users only"),
+    form,
+    DEMO && DEMO.loginHint ? h("div", { class: "sub" }, DEMO.loginHint.map((line) => h("div", {}, line))) : null,
+    h("div", { class: "banner" },
+      "This system contains law enforcement and criminal justice information. Access is restricted to authorized personnel " +
+      "for official purposes. All activity is logged and monitored. Unauthorized access or use is prohibited and may be prosecuted.")));
+  setTimeout(() => form.username.focus(), 0);
+}
+
+function renderSetup() {
+  const app = $("#app");
+  const parts = [];
+  if (S.me.must_change_pw) {
+    const err = h("div", { class: "error" });
+    const f = h("form", {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const d = formData(f);
+        if (d.new_password !== d.confirm) { err.textContent = "Passwords do not match."; return; }
+        try { await api("POST", "/api/me/password", { current_password: d.current_password, new_password: d.new_password }); toast("Password changed"); await boot(); }
+        catch (ex) { err.textContent = ex.message; }
+      },
+    },
+      h("p", { class: "muted" }, `Choose a new password (at least ${S.me.password_min_length} characters, mixing upper/lowercase, digits, symbols — or a long passphrase).`),
+      h("label", {}, "Current (temporary) password", h("input", { type: "password", name: "current_password", required: true, autocomplete: "current-password" })),
+      h("label", {}, "New password", h("input", { type: "password", name: "new_password", required: true, autocomplete: "new-password" })),
+      h("label", {}, "Confirm new password", h("input", { type: "password", name: "confirm", required: true, autocomplete: "new-password" })),
+      h("button", { class: "primary" }, "Change password"), err);
+    parts.push(h("h1", {}, "Change your password"), f);
+  } else if (S.me.mfa_setup_required) {
+    parts.push(h("h1", {}, "Set up two-factor sign-in"), mfaSetupBlock(async () => { await boot(); }));
+  }
+  parts.push(h("div", { class: "banner" }, h("button", { onclick: logout }, "Sign out")));
+  app.replaceChildren(h("div", { class: "login" }, parts));
+}
+
+function mfaSetupBlock(done) {
+  const box = h("div", {});
+  const start = h("button", {
+    class: "primary", onclick: async () => {
+      try {
+        const r = await api("POST", "/api/me/mfa/begin");
+        const err = h("div", { class: "error" });
+        const f = h("form", {
+          onsubmit: async (e) => {
+            e.preventDefault();
+            try { await api("POST", "/api/me/mfa/confirm", { code: f.code.value }); toast("Two-factor sign-in enabled"); await done(); }
+            catch (ex) { err.textContent = ex.message; }
+          },
+        },
+          h("p", {}, "1. Open an authenticator app (Microsoft Authenticator, Google Authenticator, Authy, etc.) and add an account manually using this key:"),
+          h("div", { class: "code" }, r.secret.replace(/(.{4})/g, "$1 ").trim()),
+          h("p", { class: "muted" }, "Type: time-based, 6 digits, 30 seconds. (Setup link: ", h("span", { class: "code" }, r.uri), ")"),
+          h("p", {}, "2. Enter the 6-digit code the app shows:"),
+          h("input", { name: "code", inputmode: "numeric", maxlength: 6, required: true, autocomplete: "one-time-code" }),
+          h("button", { class: "primary", style: "margin-top:8px" }, "Verify and enable"), err);
+        box.replaceChildren(f);
+        f.code.focus();
+      } catch (ex) { toast(ex.message, true); }
+    },
+  }, "Begin setup");
+  box.append(h("p", { class: "muted" }, "Your agency requires a second factor. You'll need an authenticator app on your phone."), start);
+  return box;
+}
+
+async function logout() {
+  try { await api("POST", "/api/logout"); } catch (_) { /* ignore */ }
+  stopPolling(); S.me = null; S.shownLogon = false; renderLogin("Signed out.");
+}
+
+// ---------------------------------------------------------------- boot & polling
+async function boot() {
+  try {
+    S.me = await api("GET", "/api/me");
+  } catch (e) {
+    if (e.message !== "Not signed in") renderLogin(e.message);
+    return;
+  }
+  if (S.me.must_change_pw || S.me.mfa_setup_required) { renderSetup(); return; }
+  S.ref = await api("GET", "/api/reference");
+  S.seq = null;
+  renderShell();
+  const pl = S.me.previous_logon;
+  if (pl && !S.shownLogon) {
+    S.shownLogon = true;
+    toast(pl.at ? `Last sign-in: ${fmt(pl.at)} from ${pl.ip || "unknown"}.` : "This is your first sign-in.");
+    if (pl.failed_since) toast(`${pl.failed_since} failed sign-in attempt(s) on your account since then. If that wasn't you, tell a supervisor.`, true);
+  }
+  await refreshBoard();
+  startPolling();
+}
+function startPolling() {
+  stopPolling();
+  S.pollTimer = setInterval(async () => {
+    try {
+      await refreshBoard(true);
+      if (S.callId && S.detailSeq !== S.seq) await loadDetail(true);
+    } catch (_) { /* conn state shown */ }
+  }, 3000);
+}
+function stopPolling() { if (S.pollTimer) clearInterval(S.pollTimer); S.pollTimer = null; }
+async function refreshBoard(background = false) {
+  const r = await api("GET", "/api/board" + (S.seq !== null ? `?since=${S.seq}` : ""), undefined, { background });
+  if (r.changed === false) return;
+  S.seq = r.seq;
+  S.board = r;
+  if (S.view === "board") renderBoard();
+  renderOfficerBar();
+}
+async function refreshAll() {
+  S.seq = null;
+  await refreshBoard();
+  if (S.callId) await loadDetail();
+}
+// Activity tracking: background polls do not extend the session; real input does.
+["keydown", "mousedown", "touchstart"].forEach((ev) => document.addEventListener(ev, () => {
+  const now = Date.now();
+  if (S.me && now - S.lastActivity > 60000) { S.lastActivity = now; api("GET", "/api/me").catch(() => {}); }
+  S.lastActivity = now;
+}, { passive: true }));
+
+// ---------------------------------------------------------------- shell
+function renderShell() {
+  const views = [["board", "Board"], ["search", "Search"]];
+  if (can("admin") || can("unit.manage")) views.push(["admin", "Admin"]);
+  if (can("audit")) views.push(["audit", "Audit"]);
+  if (can("export")) views.push(["export", "Export"]);
+  const nav = h("nav", {}, views.map(([v, t]) => h("button", { class: S.view === v ? "active" : "", onclick: () => setView(v) }, t)));
+  const clock = h("span", { class: "clock", id: "clock" });
+  const theme = store("cad-theme") || (DEMO ? null : "dark");
+  if (theme) document.documentElement.dataset.theme = theme;
+  const header = h("header", { class: "top" },
+    h("span", { class: "brand" }, S.me.agency.name, " CAD"),
+    can("call.create") ? h("button", { class: "primary", onclick: newCallModal, title: "F2" }, "+ New Call (F2)") : null,
+    nav,
+    h("span", { class: "grow" }),
+    h("span", { id: "conn", class: "conn", title: "Connected" }),
+    clock,
+    h("span", { class: "muted hide-sm" }, `${S.me.user.full_name} (${S.me.user.role})`),
+    h("button", { class: "small", onclick: accountModal }, "Account"),
+    h("button", { class: "small", title: "Toggle light/dark", onclick: () => {
+      const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      const t = cur === "light" ? "dark" : "light";
+      document.documentElement.dataset.theme = t; store("cad-theme", t);
+    } }, "◐"),
+    h("button", { class: "small", onclick: logout }, "Sign out"));
+  const officerBar = h("div", { id: "officerbar" });
+  const main = h("main", { id: "main" });
+  $("#app").replaceChildren(h("div", { class: "shell" }, header, officerBar, main));
+  tickClock();
+  renderView();
+}
+function tickClock() {
+  const c = $("#clock");
+  if (c) c.textContent = fmt(new Date().toISOString());
+}
+setInterval(() => {
+  tickClock();
+  document.querySelectorAll("[data-elapsed]").forEach((el) => {
+    el.textContent = elapsed(el.dataset.elapsed);
+  });
+}, 1000);
+function setView(v) { S.view = v; renderShell(); if (S.detail) renderDrawer(); }
+function renderView() {
+  const main = $("#main");
+  if (!main) return;
+  if (S.view === "board") renderBoard();
+  else if (S.view === "search") main.replaceChildren(searchView());
+  else if (S.view === "admin") main.replaceChildren(adminView());
+  else if (S.view === "audit") main.replaceChildren(auditView());
+  else if (S.view === "export") main.replaceChildren(exportView());
+}
+
+// ---------------------------------------------------------------- officer bar
+function renderOfficerBar() {
+  const bar = $("#officerbar");
+  if (!bar || S.me.user.role !== "officer") return;
+  const mine = S.board.units.find((u) => u.officer_user_id === S.me.user.id);
+  if (!mine) {
+    const sel = h("select", {}, h("option", { value: "" }, "Select your unit…"),
+      S.board.units.map((u) => h("option", { value: u.id }, `${u.unit_code}${u.officer_name ? " (" + u.officer_name + ")" : ""}`)));
+    bar.replaceChildren(h("div", { class: "officerbar" }, h("strong", {}, "Not signed on to a unit."), sel,
+      h("button", { class: "primary", onclick: () => sel.value && act(() => api("POST", `/api/units/${sel.value}/signon`, {}), "Signed on") }, "Sign on")));
+    return;
+  }
+  bar.replaceChildren(h("div", { class: "officerbar" },
+    h("strong", {}, `My unit: ${mine.unit_code}`),
+    h("span", { class: `st t-${mine.status}` }, label(mine.status)),
+    mine.current_call_number ? h("a", { href: "#", onclick: (e) => { e.preventDefault(); openCall(mine.current_call_id); } }, `${mine.current_call_number} ${mine.current_call_type || ""}`) : null,
+    unitButtons(mine),
+    h("span", { class: "grow" }),
+    h("button", { class: "small", onclick: () => act(() => api("POST", `/api/units/${mine.id}/signoff`, {}), "Signed off") }, "Sign off unit")));
+}
+
+// ---------------------------------------------------------------- board
+const DISC_LABEL = { POLICE: "Police", FIRE: "Fire", EMS: "EMS" };
+const discOf = (x) => (x && x.discipline) || "POLICE";
+const discTag = (x) => h("span", { class: `disc d-${discOf(x)}`, title: DISC_LABEL[discOf(x)] }, discOf(x) === "POLICE" ? "PD" : discOf(x) === "FIRE" ? "FD" : "EMS");
+function discFilterBar() {
+  const cur = S.disc || "ALL";
+  return h("div", { class: "row discbar", role: "group", "aria-label": "Show" },
+    [["ALL", "All"], ["POLICE", "Police"], ["FIRE", "Fire"], ["EMS", "EMS"]].map(([v, t]) =>
+      h("button", { class: "small" + (cur === v ? " primary" : ""), "aria-pressed": cur === v ? "true" : "false",
+        onclick: () => { S.disc = v; store("cad-disc", v); renderBoard(); } }, t)));
+}
+
+function renderBoard() {
+  const main = $("#main");
+  if (!main || S.view !== "board") return;
+  if (S.disc === undefined) S.disc = store("cad-disc") || "ALL";
+  const shown = (x) => S.disc === "ALL" || discOf(x) === S.disc;
+  const calls = (S.board.calls || []).filter(shown);
+  const open = calls.filter((c) => c.status !== "CLOSED");
+  const closed = calls.filter((c) => c.status === "CLOSED");
+  const callRow = (c) => h("tr", { class: `click st-${c.status}` + (c.id === S.callId ? " selected" : ""), onclick: () => openCall(c.id) },
+    h("td", {}, h("span", { class: `prio prio-${c.priority}` }, c.priority)),
+    h("td", { class: "mono" }, c.call_number),
+    h("td", {}, h("span", { class: `badge b-${c.status}` }, c.status)),
+    h("td", {}, discTag(c), " ", c.call_type),
+    h("td", {}, [c.location_address || c.location_common || "", c.location_city ? `, ${c.location_city}` : ""]),
+    h("td", { class: "mono" }, c.units || (c.status === "PENDING" ? h("span", { class: "error" }, "—") : "")),
+    h("td", { class: "mono hide-sm" }, fmtShort(c.received_at)),
+    h("td", { class: "hide-sm" }, c.status === "CLOSED" ? (c.disposition || "") :
+      h("span", { class: "elapsed" + (c.status === "PENDING" && (Date.now() - new Date(c.received_at)) > 5 * 60000 ? " late" : ""), "data-elapsed": c.received_at }, elapsed(c.received_at))));
+  const head = h("tr", {}, ["P", "Call #", "Status", "Type", "Location", "Units", "Received", "Age/Disp"].map((t, i) => h("th", { class: i >= 6 ? "hide-sm" : "" }, t)));
+  const pending = open.filter((c) => c.status === "PENDING").length;
+  const callsPanel = h("section", { class: "panel" },
+    h("div", { class: "head" }, h("h2", {}, "Calls"),
+      h("span", { class: "muted" }, `${open.length} open`, pending ? h("span", { class: "error" }, ` · ${pending} pending`) : ""),
+      h("span", { class: "grow" }), discFilterBar()),
+    h("div", { class: "body" },
+      h("table", {}, h("thead", {}, head), h("tbody", {}, open.length ? open.map(callRow) : h("tr", {}, h("td", { colspan: 8, class: "muted" }, "No open calls.")))),
+      h("h3", { style: "padding: 0 8px" }, `Closed — last ${S.board.closed_window_hours || 12} hours`),
+      h("table", {}, h("tbody", {}, closed.length ? closed.map(callRow) : h("tr", {}, h("td", { class: "muted" }, "None."))))));
+  const units = (S.board.units || []).filter(shown);
+  const unitsPanel = h("section", { class: "panel" },
+    h("div", { class: "head" }, h("h2", {}, "Units"),
+      h("span", { class: "muted" }, `${units.filter((u) => u.status === "AVAILABLE" || u.status === "IN_QUARTERS").length} available`)),
+    h("div", { class: "body" }, h("div", { class: "units" }, units.length ? units.map(unitCard) :
+      h("div", { class: "muted" }, can("unit.manage") ? "No units yet. Add them under Admin → Units." : "No units configured."))));
+  main.replaceChildren(h("div", { class: "board" }, callsPanel, unitsPanel));
+}
+
+function unitCard(u) {
+  return h("div", { class: `unit us-${u.status}` },
+    h("div", { class: "top" },
+      h("span", { class: "ucode" }, u.unit_code),
+      discTag(u),
+      h("span", { class: `st t-${u.status}` }, label(u.status)),
+      h("span", { class: "grow" }),
+      h("span", { class: "muted mono", style: "font-size:11px" }, u.status_at ? fmtShort(u.status_at) : "")),
+    h("div", { class: "who" }, u.officer_name || h("i", {}, "no crew"),
+      can("unit.crew") ? h("button", { class: "small", style: "margin-left:6px", onclick: () => crewModal(u) }, "crew") : null),
+    u.current_call_id ? h("div", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); openCall(u.current_call_id); } },
+      `${u.current_call_number} ${u.current_call_type || ""} ${u.current_call_address || ""}`)) : null,
+    can("unit.status.any") ? unitButtons(u) : null);
+}
+
+const STATUS_BTNS = [["DISPATCHED", "DISP"], ["ENROUTE", "ENR"], ["ONSCENE", "ONS"], ["TRANSPORT", "TRN"], ["AT_HOSPITAL", "HOSP", ["EMS"]],
+  ["AVAILABLE", "AVL"], ["IN_QUARTERS", "QTRS", ["FIRE", "EMS"]], ["BUSY", "BUSY"], ["OUT_OF_SERVICE", "OOS"], ["OFF_DUTY", "OFF"]];
+function unitButtons(u) {
+  const selectedOpen = S.callId && S.detail && S.detail.call.status !== "CLOSED" ? S.detail.call : null;
+  return h("div", { class: "btns" }, STATUS_BTNS.map(([st, t, only]) => {
+    if (st === "DISPATCHED" && !can("unit.status.any")) return null;
+    if (only && !only.includes(discOf(u))) return null;
+    const needsCall = ["DISPATCHED", "ENROUTE", "ONSCENE", "TRANSPORT", "AT_HOSPITAL"].includes(st);
+    let callId = null;
+    let title = label(st);
+    if (needsCall) {
+      if (st === "DISPATCHED" || !u.current_call_id) {
+        if (!selectedOpen) return h("button", { disabled: true, title: "Open a call first" }, t);
+        callId = selectedOpen.id; title = `${label(st)} to ${selectedOpen.call_number}`;
+      }
+    }
+    return h("button", { title, class: u.status === st ? "primary" : "",
+      onclick: () => act(() => api("POST", `/api/units/${u.id}/status`, { status: st, call_id: callId })) }, t);
+  }));
+}
+
+function crewModal(u) {
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const r = await act(() => api("POST", `/api/units/${u.id}/signon`, { officer_name: f.officer_name.value }), "Crew updated");
+      if (r) closeModal();
+    },
+  },
+    h("h2", {}, `Crew for ${u.unit_code}`),
+    field("Officer name(s) / badge", "officer_name", u.officer_name, { max: 100 }),
+    h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "primary" }, "Save"),
+      h("button", { type: "button", onclick: closeModal }, "Cancel"),
+      h("span", { class: "grow" }),
+      h("button", { type: "button", class: "danger", onclick: async () => { await act(() => api("POST", `/api/units/${u.id}/signoff`, {}), "Unit off duty"); closeModal(); } }, "Sign off / off duty")));
+  openModal(f);
+}
+
+// ---------------------------------------------------------------- modal
+function openModal(content) {
+  closeModal();
+  const bg = h("div", { class: "modal-bg", id: "modal", onmousedown: (e) => { if (e.target === bg) closeModal(); } }, h("div", { class: "modal" }, content));
+  document.body.append(bg);
+  const first = bg.querySelector("input, select, textarea");
+  if (first) first.focus();
+}
+function closeModal() { const m = $("#modal"); if (m) m.remove(); }
+
+// ---------------------------------------------------------------- new call
+function callTypeGroups(includeInactive = false) {
+  return ["POLICE", "FIRE", "EMS"].map((d) => [DISC_LABEL[d],
+    S.ref.call_types.filter((t) => (includeInactive || t.active) && discOf(t) === d).map((t) => [t.code, `${t.code} — ${t.description}`])]);
+}
+const typeDisc = (code) => discOf(S.ref.call_types.find((t) => t.code === code));
+function emsFields(c, show) {
+  const box = h("div", { class: "grid full ems-fields" },
+    field("Patients", "patient_count", c.patient_count ?? "", { type: "number", inputmode: "numeric" }),
+    field("Chief complaint", "chief_complaint", c.chief_complaint, { max: 200, cls: "wide" }),
+    field("Destination hospital", "destination", c.destination, { max: 100 }));
+  box.hidden = !show;
+  return box;
+}
+function newCallModal() {
+  if (!can("call.create")) return;
+  const lastCity = store("cad-city") || "";
+  const avail = S.board.units.filter((u) => u.status === "AVAILABLE" || u.status === "IN_QUARTERS");
+  const err = h("div", { class: "error" });
+  const emsBox = emsFields({}, false);
+  const backEntry = h("details", {}, h("summary", { class: "muted" }, "Back-enter a call from a paper log (set original received time)"),
+    h("div", { class: "grid", style: "margin-top:6px" }, field("Received at (local time)", "received_at", "", { type: "datetime-local", cls: "wide" })));
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const d = formData(f);
+      d.assign_units = avail.filter((u) => d["u_" + u.id]).map((u) => u.id);
+      if (emsBox.hidden) { delete d.patient_count; delete d.chief_complaint; delete d.destination; }
+      for (const u of avail) delete d["u_" + u.id];
+      if (!d.priority) delete d.priority;
+      try {
+        const r = await api("POST", "/api/calls", d);
+        store("cad-city", d.location_city || "");
+        closeModal(); toast(`Call ${r.call_number} created`);
+        await refreshAll(); openCall(r.id);
+      } catch (ex) { err.textContent = ex.message; }
+    },
+  },
+    h("h2", {}, "New Call for Service"),
+    h("div", { class: "grid" },
+      field("Call type *", "call_type", "", { groups: callTypeGroups(), required: true, cls: "wide" }),
+      field("Priority (blank = default)", "priority", "", { options: S.ref.priorities.map((p) => [p, `P${p}`]) }),
+      field("Source", "source", S.me.user.role === "officer" ? "OFFICER" : "PHONE", { options: S.ref.sources, blank: false }),
+      field("Address / location", "location_address", "", { max: 200, cls: "wide" }),
+      field("City / town", "location_city", lastCity, { max: 80 }),
+      field("Cross street", "location_cross", "", { max: 200 }),
+      field("Common place / business", "location_common", "", { max: 200, cls: "wide" }),
+      field("Location notes", "location_notes", "", { max: 1000, cls: "wide" }),
+      field("Caller name", "caller_name", "", { max: 150 }),
+      field("Caller phone", "caller_phone", "", { max: 40, type: "tel" }),
+      field("Caller address", "caller_address", "", { max: 200, cls: "wide" }),
+      emsBox,
+      field("Initial narrative", "narrative", "", { textarea: true, rows: 4, max: 8000, cls: "full" })),
+    avail.length && can("unit.status.any") ? h("div", {}, h("h3", {}, "Dispatch available units now"),
+      ["POLICE", "FIRE", "EMS"].map((d) => {
+        const list = avail.filter((u) => discOf(u) === d);
+        return list.length ? h("div", { class: "row" }, h("span", { class: "muted", style: "min-width:52px" }, DISC_LABEL[d]),
+          list.map((u) => h("label", { class: "check" }, h("input", { type: "checkbox", name: "u_" + u.id }), u.unit_code))) : null;
+      }),
+      S.ref.active911 && S.ref.active911.enabled ? h("div", { class: "muted" }, `Dispatching ${S.ref.active911.disciplines.map((d) => DISC_LABEL[d]).join("/")} units also pages them through Active911.`) : null) : null,
+    h("div", { style: "margin-top:10px" }, backEntry),
+    h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "primary" }, "Create call"),
+      h("button", { type: "button", onclick: closeModal }, "Cancel"), err));
+  // Typing a type code: auto-set priority hint
+  f.call_type.addEventListener("change", () => {
+    const t = S.ref.call_types.find((x) => x.code === f.call_type.value);
+    if (t && !f.priority.value) f.priority.querySelector("option").textContent = `Default (P${t.default_priority})`;
+    emsBox.hidden = typeDisc(f.call_type.value) !== "EMS";
+  });
+  openModal(f);
+}
+
+// ---------------------------------------------------------------- call detail drawer
+async function openCall(id) {
+  S.callId = id;
+  await loadDetail();
+  if (S.view === "board") renderBoard();
+}
+function closeDrawer() {
+  S.callId = null; S.detail = null;
+  const d = $("#drawer"); if (d) d.remove();
+  if (S.me && S.view === "board") renderBoard();
+}
+async function loadDetail(background = false) {
+  const id = S.callId;
+  if (!id) return;
+  // Avoid clobbering a form the user is typing in during background refresh.
+  if (background) {
+    const dr = $("#drawer");
+    if (dr && dr.contains(document.activeElement) && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  }
+  try {
+    const d = await api("GET", `/api/calls/${id}`, undefined, { background });
+    if (S.callId !== id) return;
+    S.detail = d; S.detailSeq = S.seq;
+    renderDrawer();
+  } catch (e) { if (e.message !== "Not signed in") toast(e.message, true); }
+}
+
+function renderDrawer() {
+  const d = S.detail;
+  const c = d.call;
+  const old = $("#drawer");
+  const scroll = old ? old.querySelector(".body").scrollTop : 0;
+  const closed = c.status === "CLOSED";
+  const editable = can("call.edit") && (!closed || can("call.reopen"));
+  const head = h("div", { class: "head" },
+    h("span", { class: "num" }, c.call_number),
+    h("span", { class: `badge b-${c.status}` }, c.status),
+    h("span", { class: `prio prio-${c.priority}` }, `P${c.priority}`),
+    discTag(c),
+    h("strong", {}, c.call_type),
+    c.case_number ? h("span", {}, "Case ", h("strong", { class: "mono" }, c.case_number)) :
+      can("narrative") ? h("button", { class: "small", onclick: () => act(() => api("POST", `/api/calls/${c.id}/case-number`), "Case number assigned") }, "Get case #") : null,
+    h("span", { class: "grow" }),
+    DEMO ? null : h("button", { class: "small", onclick: () => window.print() }, "Print"),
+    h("button", { class: "small", onclick: closeDrawer, title: "Esc" }, "✕ Close"));
+
+  // --- details form
+  const err = h("div", { class: "error" });
+  const df = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const body = formData(df);
+      body.version = c.version;
+      if (!body.received_at) delete body.received_at;
+      try { await api("PUT", `/api/calls/${c.id}`, body); toast("Call updated"); await refreshAll(); }
+      catch (ex) { err.textContent = ex.message; }
+    },
+  },
+    h("fieldset", { disabled: !editable, style: "border:0;padding:0;margin:0" },
+      h("div", { class: "grid" },
+        field("Call type", "call_type", c.call_type, { groups: callTypeGroups(true), blank: false, cls: "wide" }),
+        field("Discipline", "discipline", discOf(c), { options: [["POLICE", "Police"], ["FIRE", "Fire"], ["EMS", "EMS"]], blank: false }),
+        field("Priority", "priority", c.priority, { options: S.ref.priorities.map((p) => [p, `P${p}`]), blank: false }),
+        field("Source", "source", c.source, { options: S.ref.sources, blank: false }),
+        field("Address / location", "location_address", c.location_address, { max: 200, cls: "wide" }),
+        field("City / town", "location_city", c.location_city, { max: 80 }),
+        field("Cross street", "location_cross", c.location_cross, { max: 200 }),
+        field("Common place", "location_common", c.location_common, { max: 200, cls: "wide" }),
+        field("Location notes", "location_notes", c.location_notes, { max: 1000, cls: "wide" }),
+        field("Caller name", "caller_name", c.caller_name, { max: 150 }),
+        field("Caller phone", "caller_phone", c.caller_phone, { max: 40 }),
+        field("Caller address", "caller_address", c.caller_address, { max: 200, cls: "wide" }),
+        can("time.edit") ? field("Received at", "received_at", c.received_at, { type: "datetime-local" }) : null,
+        emsFields(c, discOf(c) === "EMS" || c.patient_count != null || !!c.chief_complaint),
+        field("Summary", "summary", c.summary, { textarea: true, rows: 2, max: 4000, cls: "full" })),
+      editable ? h("div", { class: "row no-print", style: "margin-top:8px" }, h("button", { class: "primary" }, "Save changes"), err) : null));
+
+  const meta = h("dl", { class: "kv" },
+    h("dt", {}, "Received"), h("dd", { class: "mono" }, fmt(c.received_at)),
+    closed ? [h("dt", {}, "Closed"), h("dd", { class: "mono" }, `${fmt(c.closed_at)} — ${c.disposition}`)] : null);
+
+  // --- units
+  const assignable = S.board.units.filter((u) => u.status !== "OFF_DUTY" && u.current_call_id !== c.id);
+  const unitSel = h("select", {}, h("option", { value: "" }, "Dispatch unit…"),
+    assignable.map((u) => h("option", { value: u.id }, `${u.unit_code} — ${label(u.status)}${u.current_call_number ? " on " + u.current_call_number : ""}`)));
+  const timeCell = (cu, k) => h("td", { class: "mono" }, fmt(cu[k], false));
+  const unitsTbl = h("table", {},
+    h("thead", {}, h("tr", {}, ["Unit", "Crew", "Disp", "Enr", "OnS", "Trn", "Hosp", "Clr", ""].map((t) => h("th", {}, t)))),
+    h("tbody", {}, d.units.length ? d.units.map((cu) => h("tr", {},
+      h("td", {}, h("strong", {}, cu.unit_code), cu.is_primary ? h("span", { class: "muted" }, " (pri)") : null),
+      h("td", {}, cu.officer_name || ""),
+      timeCell(cu, "dispatched_at"), timeCell(cu, "enroute_at"), timeCell(cu, "onscene_at"), timeCell(cu, "transport_at"), timeCell(cu, "at_hospital_at"), timeCell(cu, "cleared_at"),
+      h("td", { class: "no-print" }, can("time.edit") ? h("button", { class: "small", onclick: () => unitTimesModal(cu) }, "times") : null))) :
+      h("tr", {}, h("td", { colspan: 9, class: "muted" }, "No units assigned."))));
+  const unitsBlock = h("div", {}, unitsTbl,
+    can("unit.status.any") && !closed ? h("div", { class: "row no-print", style: "margin-top:6px" }, unitSel,
+      h("button", { onclick: () => unitSel.value && act(() => api("POST", `/api/units/${unitSel.value}/status`, { status: "DISPATCHED", call_id: c.id }), "Unit dispatched") }, "Dispatch"),
+      h("span", { class: "muted" }, "Status changes for assigned units: use the unit buttons on the board.")) : null,
+    !closed ? h("div", { class: "row no-print", style: "margin-top:6px" },
+      S.board.units.filter((u) => u.current_call_id === c.id && (can("unit.status.any") || u.officer_user_id === S.me.user.id)).map((u) =>
+        h("div", { class: "row" }, h("strong", {}, u.unit_code), unitButtons(u)))) : null);
+
+  // --- narrative
+  const nText = h("textarea", { rows: 3, maxlength: 8000, placeholder: "Add narrative entry… (Ctrl+Enter to save)" });
+  const addNote = async () => {
+    if (!nText.value.trim()) return;
+    const r = await act(() => api("POST", `/api/calls/${c.id}/narrative`, { text: nText.value }));
+    if (r) nText.value = "";
+  };
+  nText.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addNote(); } });
+  const narr = h("div", { class: "narr" }, d.narrative.map((n) => h("div", { class: `e ${n.entry_type}` },
+    h("span", { class: "t" }, fmt(n.at)), h("span", { class: "muted" }, n.username || "system"), h("span", { class: "x" }, n.text))));
+  const narrBlock = h("div", {}, narr, can("narrative") ? h("div", { class: "no-print", style: "margin-top:6px" }, nText,
+    h("button", { class: "primary", style: "margin-top:4px", onclick: addNote }, "Add entry")) : null);
+
+  // --- persons / vehicles
+  const personsBlock = entityBlock(c, "persons", d.persons,
+    (p) => [p.role, [p.last_name, p.first_name].filter(Boolean).join(", ") + (p.middle_name ? " " + p.middle_name : "") + (p.suffix ? " " + p.suffix : ""),
+      p.dob || "", [p.sex, p.race].filter(Boolean).join("/"), [p.address, p.city, p.state].filter(Boolean).join(", "), p.phone || "",
+      p.dl_number ? `${p.dl_number} ${p.dl_state || ""}` : ""],
+    ["Role", "Name", "DOB", "Sex/Race", "Address", "Phone", "OLN"]);
+  const vehiclesBlock = entityBlock(c, "vehicles", d.vehicles,
+    (v) => [v.role, `${v.plate || ""} ${v.plate_state || ""}`, [v.year, v.color, v.make, v.model, v.style].filter(Boolean).join(" "), v.vin || "", v.notes || ""],
+    ["Role", "Plate", "Vehicle", "VIN", "Notes"]);
+
+  // --- close / reopen
+  let closeBlock = null;
+  if (!closed && can("call.close")) {
+    const cf = h("form", {
+      class: "row",
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const r = await act(() => api("POST", `/api/calls/${c.id}/close`, formData(cf)), `Call ${c.call_number} closed`);
+        if (r) closeDrawer();
+      },
+    },
+      h("select", { name: "disposition", required: true }, h("option", { value: "" }, "Disposition…"),
+        S.ref.dispositions.filter((x) => x.active).map((x) => h("option", { value: x.code }, `${x.code} — ${x.description}`))),
+      h("input", { name: "note", placeholder: "Closing note (optional)", maxlength: 4000, class: "grow", style: "width:auto" }),
+      h("button", { class: "danger" }, "Close call"));
+    closeBlock = h("div", { class: "sub no-print" }, h("h3", { style: "margin-top:0" }, "Close call"), cf,
+      d.units.some((u) => !u.cleared_at) ? h("div", { class: "muted" }, "Assigned units will be cleared to AVAILABLE.") : null);
+  } else if (closed && can("call.reopen")) {
+    closeBlock = h("div", { class: "sub no-print" }, h("button", {
+      onclick: () => {
+        ask(`Reopen call ${c.call_number}`, { input: { label: "Reason for reopening" }, okLabel: "Reopen call" })
+          .then((reason) => reason && act(() => api("POST", `/api/calls/${c.id}/reopen`, { reason }), "Call reopened"));
+      },
+    }, "Reopen call"));
+  }
+
+  const a911 = S.ref.active911 || { enabled: false, disciplines: [] };
+  const alerts = d.alerts || [];
+  const alertBlock = a911.enabled || alerts.length ? h("div", {},
+    h("h3", {}, "Active911 alerts"),
+    alerts.length ? h("table", {}, h("tbody", {}, alerts.map((a) => h("tr", {},
+      h("td", { class: "mono" }, fmt(a.sent_at || a.created_at, false)), h("td", {}, DISC_LABEL[a.discipline] || a.discipline),
+      h("td", {}, a.kind === "MANUAL" ? "manual" : "automatic"),
+      h("td", { class: a.status === "SENT" ? "" : "error" }, a.status === "SENT" ? "sent" : a.status === "FAILED" ? "FAILED" : (a.attempts ? "retrying" : "sending…")),
+      h("td", { class: "muted" }, a.note || a.last_error || ""))))) : h("div", { class: "muted" }, "No alerts sent for this call."),
+    a911.enabled && can("alert.send") && !closed ? h("div", { class: "row no-print", style: "margin-top:6px" },
+      a911.disciplines.map((disc) => h("button", { class: "small", onclick: () =>
+        ask(`Send a ${DISC_LABEL[disc]} page through Active911 for ${c.call_number}?`, { input: { label: "Extra information (optional, e.g. 'Second alarm')", optional: true }, okLabel: "Send page" })
+          .then((v) => v !== null && act(() => api("POST", `/api/calls/${c.id}/alert`, { discipline: disc, note: v || undefined }), "Page queued")) },
+      `Page ${DISC_LABEL[disc]}`))) : null) : null;
+  const prior = d.prior_at_address.length ? h("div", {}, h("h3", {}, `Prior calls at this address (${d.prior_at_address.length})`),
+    h("table", {}, h("tbody", {}, d.prior_at_address.map((p) => h("tr", { class: "click", onclick: () => openCall(p.id) },
+      h("td", { class: "mono" }, p.call_number), h("td", { class: "mono" }, fmtShort(p.received_at)), h("td", {}, p.call_type), h("td", {}, p.disposition || "open")))))) : null;
+
+  const body = h("div", { class: "body" },
+    h("div", { class: "print-only" }, h("h2", {}, `${S.me.agency.name} — Call ${c.call_number}`), h("div", {}, `Printed ${fmt(new Date().toISOString())} by ${S.me.user.username}`)),
+    meta,
+    h("h3", {}, "Narrative / chronology"), narrBlock,
+    h("h3", {}, "Units"), unitsBlock,
+    h("h3", {}, "Call details"), df,
+    alertBlock,
+    h("h3", {}, "Persons"), personsBlock,
+    h("h3", {}, "Vehicles"), vehiclesBlock,
+    prior, closeBlock);
+  const drawer = h("aside", { class: "drawer" + (S.view === "board" ? " beside" : ""), id: "drawer" }, head, body);
+  const top = $("header.top");
+  document.documentElement.style.setProperty("--drawer-top", top ? `${top.getBoundingClientRect().bottom}px` : "0px");
+  if (old) old.replaceWith(drawer); else $("#app").append(drawer);
+  body.scrollTop = scroll;
+}
+
+function entityBlock(c, kind, items, cells, headers) {
+  const tbl = h("table", {},
+    h("thead", {}, h("tr", {}, headers.map((t) => h("th", {}, t)), h("th", { class: "no-print" }))),
+    h("tbody", {}, items.length ? items.map((it) => h("tr", {}, cells(it).map((v) => h("td", {}, v)),
+      h("td", { class: "no-print" }, can("entity.edit") ? [
+        h("button", { class: "small", onclick: () => entityModal(c, kind, it) }, "edit"), " ",
+        h("button", { class: "small danger", onclick: () => ask("Remove this record from the call? It stays in the audit history.", { okLabel: "Remove", danger: true })
+          .then((ok) => ok && act(() => api("DELETE", `/api/${kind}/${it.id}`), "Removed")) }, "remove")] : null))) :
+      h("tr", {}, h("td", { colspan: headers.length + 1, class: "muted" }, "None."))));
+  return h("div", {}, tbl, can("entity.edit") ? h("button", { class: "small no-print", style: "margin-top:6px", onclick: () => entityModal(c, kind, null) },
+    kind === "persons" ? "+ Add person" : "+ Add vehicle") : null);
+}
+
+function entityModal(c, kind, it) {
+  const v = it || {};
+  const err = h("div", { class: "error" });
+  const fields = kind === "persons" ? [
+    field("Role *", "role", v.role, { options: S.ref.person_roles, required: true }),
+    field("Last name", "last_name", v.last_name, { max: 80 }), field("First name", "first_name", v.first_name, { max: 80 }),
+    field("Middle", "middle_name", v.middle_name, { max: 80 }), field("Suffix", "suffix", v.suffix, { max: 10 }),
+    field("DOB", "dob", v.dob, { type: "date" }), field("Sex", "sex", v.sex, { options: ["M", "F", "X", "U"] }),
+    field("Race", "race", v.race, { max: 20 }), field("Height", "height", v.height, { max: 10 }), field("Weight", "weight", v.weight, { max: 10 }),
+    field("Address", "address", v.address, { max: 200, cls: "wide" }), field("City", "city", v.city, { max: 80 }),
+    field("State", "state", v.state, { max: 2 }), field("ZIP", "zip", v.zip, { max: 10 }), field("Phone", "phone", v.phone, { max: 40 }),
+    field("Operator license #", "dl_number", v.dl_number, { max: 40 }), field("OLN state", "dl_state", v.dl_state, { max: 2 }),
+    field("Notes", "notes", v.notes, { textarea: true, max: 2000, cls: "full" }),
+  ] : [
+    field("Role *", "role", v.role, { options: S.ref.vehicle_roles, required: true }),
+    field("Plate", "plate", v.plate, { max: 15 }), field("Plate state", "plate_state", v.plate_state, { max: 2 }),
+    field("Year", "year", v.year, { max: 4, inputmode: "numeric" }), field("Make", "make", v.make, { max: 30 }), field("Model", "model", v.model, { max: 40 }),
+    field("Style", "style", v.style, { max: 20 }), field("Color", "color", v.color, { max: 30 }), field("VIN", "vin", v.vin, { max: 17, cls: "wide" }),
+    field("Notes", "notes", v.notes, { textarea: true, max: 2000, cls: "full" }),
+  ];
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        if (it) await api("PUT", `/api/${kind}/${it.id}`, formData(f));
+        else await api("POST", `/api/calls/${c.id}/${kind}`, formData(f));
+        closeModal(); toast("Saved"); await refreshAll();
+      } catch (ex) { err.textContent = ex.message; }
+    },
+  }, h("h2", {}, `${it ? "Edit" : "Add"} ${kind === "persons" ? "person" : "vehicle"} — ${c.call_number}`),
+    h("div", { class: "grid" }, fields),
+    h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "primary" }, "Save"), h("button", { type: "button", onclick: closeModal }, "Cancel"), err));
+  openModal(f);
+}
+
+function unitTimesModal(cu) {
+  const err = h("div", { class: "error" });
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      try { await api("PUT", `/api/call-units/${cu.id}`, formData(f)); closeModal(); toast("Times updated"); await refreshAll(); }
+      catch (ex) { err.textContent = ex.message; }
+    },
+  }, h("h2", {}, `Correct times — ${cu.unit_code}`),
+    h("p", { class: "muted" }, "Use to enter times from paper logs or fix errors. Every change is recorded in the narrative and audit log."),
+    h("div", { class: "grid" }, [["Dispatched", "dispatched_at"], ["En route", "enroute_at"], ["On scene", "onscene_at"], ["Transport", "transport_at"], ["Cleared", "cleared_at"]]
+      .map(([l, k]) => field(l, k, cu[k], { type: "datetime-local" }))),
+    h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "primary" }, "Save"), h("button", { type: "button", onclick: closeModal }, "Cancel"), err));
+  openModal(f);
+}
+
+// ---------------------------------------------------------------- search
+function searchView() {
+  const results = h("div", {});
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const d = formData(f);
+      const qs = new URLSearchParams(Object.entries(d).filter(([, v]) => v)).toString();
+      try {
+        const r = await api("GET", "/api/calls/search?" + qs);
+        results.replaceChildren(h("div", { class: "muted", style: "margin:8px 0" }, `${r.results.length} result(s)${r.results.length >= r.limit ? " — limit reached, narrow your search" : ""}`),
+          h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Case #", "Received", "Type", "P", "Location", "Caller", "Units", "Status/Disp"].map((t) => h("th", {}, t)))),
+            h("tbody", {}, r.results.map((c) => h("tr", { class: "click", onclick: () => openCall(c.id) },
+              h("td", { class: "mono" }, c.call_number), h("td", { class: "mono" }, c.case_number || ""), h("td", { class: "mono" }, fmt(c.received_at)),
+              h("td", {}, c.call_type), h("td", {}, c.priority), h("td", {}, [c.location_address, c.location_city].filter(Boolean).join(", ")),
+              h("td", {}, c.caller_name || ""), h("td", { class: "mono" }, c.units || ""), h("td", {}, c.status === "CLOSED" ? c.disposition : c.status))))));
+      } catch (ex) { toast(ex.message, true); }
+    },
+  },
+    h("div", { class: "grid" },
+      field("Any text (call #, case #, address, narrative…)", "q", "", { cls: "wide" }),
+      field("Address / place", "address", ""), field("Person name", "name", ""), field("Plate", "plate", ""), field("Unit", "unit", ""),
+      field("Call type", "call_type", "", { groups: callTypeGroups(true) }),
+      field("Status", "status", "", { options: ["PENDING", "ACTIVE", "CLOSED"] }),
+      field("Discipline", "discipline", "", { options: [["POLICE", "Police"], ["FIRE", "Fire"], ["EMS", "EMS"]] }),
+      field("Received from", "from", "", { type: "datetime-local" }), field("Received to", "to", "", { type: "datetime-local" })),
+    h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "primary" }, "Search"), h("button", { type: "reset" }, "Clear")));
+  return h("div", { class: "view" }, h("h2", {}, "Search calls"), f, results);
+}
+
+// ---------------------------------------------------------------- admin
+function adminView() {
+  const root = h("div", { class: "view" });
+  const tabs = [];
+  if (can("admin")) tabs.push(["users", "Users"]);
+  if (can("unit.manage")) tabs.push(["units", "Units"]);
+  if (can("admin")) tabs.push(["call_types", "Call types"], ["dispositions", "Dispositions"]);
+  S.adminTab = S.adminTab && tabs.some(([t]) => t === S.adminTab) ? S.adminTab : tabs[0][0];
+  const content = h("div", {});
+  const tabBar = h("div", { class: "row", style: "margin-bottom:12px" }, tabs.map(([t, l]) =>
+    h("button", { class: S.adminTab === t ? "primary" : "", onclick: () => { S.adminTab = t; root.replaceWith(adminView()); } }, l)));
+  root.append(tabBar, content);
+  const load = { users: adminUsers, units: adminUnits, call_types: () => adminRef("call-types", true), dispositions: () => adminRef("dispositions", false) }[S.adminTab];
+  load().then((el) => content.replaceChildren(el)).catch((e) => toast(e.message, true));
+  return root;
+}
+function rerenderAdmin() { const v = $("#main .view"); if (v) v.replaceWith(adminView()); }
+
+async function adminUsers() {
+  const { users } = await api("GET", "/api/admin/users");
+  const err = h("div", { class: "error" });
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      try { await api("POST", "/api/admin/users", formData(f)); toast("User created. Give them the temporary password; they must change it at first sign-in."); rerenderAdmin(); }
+      catch (ex) { err.textContent = ex.message; }
+    },
+  }, h("h3", {}, "Add user"), h("div", { class: "grid" },
+    field("Username *", "username", "", { required: true, max: 64 }), field("Full name *", "full_name", "", { required: true, max: 100 }),
+    field("Badge #", "badge", "", { max: 20 }), field("Role *", "role", "dispatcher", { options: S.ref.roles, blank: false }),
+    h("label", {}, "Temporary password *", h("input", { name: "password", type: "text", required: true, autocomplete: "off" }))),
+    h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "primary" }, "Create user"), err));
+  const doAct = (u, body, msg) => act(() => api("PUT", `/api/admin/users/${u.id}`, body), msg).then(rerenderAdmin);
+  const tbl = h("table", {}, h("thead", {}, h("tr", {}, ["Username", "Name", "Badge", "Role", "MFA", "Status", "Last login", ""].map((t) => h("th", {}, t)))),
+    h("tbody", {}, users.map((u) => {
+      const roleSel = h("select", { onchange: () => doAct(u, { action: "update", role: roleSel.value }, "Role updated") },
+        S.ref.roles.map((r) => h("option", { value: r, selected: r === u.role }, r)));
+      return h("tr", {},
+        h("td", { class: "mono" }, u.username), h("td", {}, u.full_name), h("td", {}, u.badge || ""), h("td", {}, roleSel),
+        h("td", {}, u.totp_enabled ? "on" : h("span", { class: "muted" }, "off")),
+        h("td", {}, !u.active ? h("span", { class: "error" }, "disabled") : u.locked ? h("span", { class: "error" }, "LOCKED") : u.must_change_pw ? "temp pw" : "active"),
+        h("td", { class: "mono" }, fmtShort(u.last_login_at)),
+        h("td", { class: "row" },
+          h("button", { class: "small", onclick: () => ask(`Reset password for ${u.username}`, { input: { label: "New temporary password" }, okLabel: "Reset password" })
+            .then((pw) => pw && doAct(u, { action: "reset_password", password: pw }, "Password reset")) }, "reset pw"),
+          u.locked ? h("button", { class: "small", onclick: () => doAct(u, { action: "unlock" }, "Unlocked") }, "unlock") : null,
+          u.totp_enabled ? h("button", { class: "small", onclick: () => ask(`Reset two-factor for ${u.username}? They will re-enroll at next sign-in.`, { okLabel: "Reset", danger: true })
+            .then((ok) => ok && doAct(u, { action: "reset_mfa" }, "MFA reset")) }, "reset MFA") : null,
+          h("button", { class: "small" + (u.active ? " danger" : ""), onclick: () => doAct(u, { action: "update", active: !u.active }, u.active ? "Disabled" : "Enabled") }, u.active ? "disable" : "enable")));
+    })));
+  return h("div", {}, tbl, f);
+}
+
+async function adminUnits() {
+  const { units } = await api("GET", "/api/admin/units");
+  const err = h("div", { class: "error" });
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      try { await api("POST", "/api/admin/units", formData(f)); toast("Unit added"); S.seq = null; await refreshBoard(); rerenderAdmin(); }
+      catch (ex) { err.textContent = ex.message; }
+    },
+  }, h("h3", {}, "Add unit"), h("div", { class: "grid" },
+    field("Unit code * (e.g. 1A21, CAR3)", "unit_code", "", { required: true, max: 15 }), field("Description", "description", "", { max: 100 }),
+    field("Type", "unit_type", "PATROL", { groups: ["POLICE", "FIRE", "EMS"].map((d) => [DISC_LABEL[d],
+      S.ref.unit_types.filter((t) => (S.ref.unit_type_discipline || {})[t] === d)]), blank: false })),
+    h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "primary" }, "Add unit"), err));
+  const tbl = h("table", {}, h("thead", {}, h("tr", {}, ["Code", "Description", "Type", "Discipline", "Status", "Active", ""].map((t) => h("th", {}, t)))),
+    h("tbody", {}, units.map((u) => h("tr", {},
+      h("td", { class: "mono" }, u.unit_code), h("td", {}, u.description || ""), h("td", {}, label(u.unit_type)), h("td", {}, discTag(u)), h("td", {}, label(u.status)),
+      h("td", {}, u.active ? "yes" : "no"),
+      h("td", {}, h("button", { class: "small", onclick: () => act(() => api("PUT", `/api/admin/units/${u.id}`, { active: !u.active }), "Updated").then(rerenderAdmin) }, u.active ? "deactivate" : "activate"),
+        " ", h("button", { class: "small", onclick: () => unitHistoryModal(u) }, "history"))))));
+  return h("div", {}, tbl, f);
+}
+
+async function unitHistoryModal(u) {
+  const { history } = await api("GET", `/api/units/${u.id}/history`);
+  openModal(h("div", {}, h("h2", {}, `Status history — ${u.unit_code}`),
+    h("table", {}, h("tbody", {}, history.map((x) => h("tr", {}, h("td", { class: "mono" }, fmt(x.at)), h("td", {}, label(x.status)), h("td", { class: "mono" }, x.call_number || ""), h("td", {}, x.note || ""))))),
+    h("button", { style: "margin-top:10px", onclick: closeModal }, "Close")));
+}
+
+async function adminRef(path, withPrio) {
+  const { items } = await api("GET", `/api/admin/${path}`);
+  const save = async (body) => { await act(() => api("POST", `/api/admin/${path}`, body), "Saved"); S.ref = await api("GET", "/api/reference"); rerenderAdmin(); };
+  const err = h("div", { class: "error" });
+  const f = h("form", { onsubmit: (e) => { e.preventDefault(); save(formData(f)); } },
+    h("h3", {}, "Add / update (same code overwrites)"),
+    h("div", { class: "grid" }, field("Code *", "code", "", { required: true, max: 20 }), field("Description *", "description", "", { required: true, max: 100, cls: "wide" }),
+      withPrio ? field("Default priority", "default_priority", 3, { options: S.ref.priorities, blank: false }) : null,
+      withPrio ? field("Discipline", "discipline", "POLICE", { options: [["POLICE", "Police"], ["FIRE", "Fire"], ["EMS", "EMS"]], blank: false }) : null),
+    h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "primary" }, "Save"), err));
+  const tbl = h("table", {}, h("thead", {}, h("tr", {}, ["Code", "Description", withPrio ? "Default P" : null, withPrio ? "Discipline" : null, "Active", ""].filter(Boolean).map((t) => h("th", {}, t)))),
+    h("tbody", {}, items.map((x) => h("tr", {}, h("td", { class: "mono" }, x.code), h("td", {}, x.description), withPrio ? h("td", {}, x.default_priority) : null, withPrio ? h("td", {}, discTag(x)) : null,
+      h("td", {}, x.active ? "yes" : "no"),
+      h("td", {}, h("button", { class: "small", onclick: () => save({ ...x, active: !x.active }) }, x.active ? "deactivate" : "activate"))))));
+  return h("div", {}, tbl, f);
+}
+
+// ---------------------------------------------------------------- audit
+function auditView() {
+  const out = h("div", {});
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const qs = new URLSearchParams(Object.entries(formData(f)).filter(([, v]) => v)).toString();
+      try {
+        const r = await api("GET", "/api/audit?" + qs);
+        out.replaceChildren(
+          h("p", { class: r.chain_ok ? "" : "error" }, r.chain_ok ? `✔ Audit chain verified (${r.chain_rows} entries, no tampering detected).` :
+            `✖ AUDIT CHAIN BROKEN at entry ${r.chain_first_bad_id}. Notify your administrator / CJIS TAC.`),
+          h("table", {}, h("thead", {}, h("tr", {}, ["#", "Time", "User", "IP", "Action", "Entity", "Detail"].map((t) => h("th", {}, t)))),
+            h("tbody", {}, r.entries.map((x) => h("tr", {}, h("td", { class: "mono" }, x.id), h("td", { class: "mono" }, fmt(x.at)), h("td", {}, x.username || ""),
+              h("td", { class: "mono" }, x.ip || ""), h("td", {}, x.action), h("td", {}, x.entity ? `${x.entity} ${x.entity_id || ""}` : ""),
+              h("td", { class: "mono", style: "font-size:11px;word-break:break-all" }, x.detail || ""))))));
+      } catch (ex) { toast(ex.message, true); }
+    },
+  }, h("div", { class: "grid" }, field("Username", "username", ""), field("Action", "action", "", { placeholder: "e.g. LOGIN_FAIL, CALL_VIEW" }),
+    field("Entity", "entity", "", { options: ["call", "unit", "user", "person", "vehicle", "export"] }), field("Entity id", "entity_id", ""),
+    field("Max rows", "limit", "200")),
+  h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "primary" }, "Load audit log")));
+  setTimeout(() => f.requestSubmit(), 0);
+  return h("div", { class: "view" }, h("h2", {}, "Audit log"), f, out);
+}
+
+// ---------------------------------------------------------------- export
+function exportView() {
+  const f = h("form", {
+    onsubmit: (e) => {
+      e.preventDefault();
+      const d = formData(f);
+      const qs = new URLSearchParams(Object.entries(d).filter(([, v]) => v)).toString();
+      if (DEMO) { toast("Downloads are turned off in the demo. In the real system this saves a ZIP of every record."); return; }
+      window.location.href = "/api/export" + (qs ? "?" + qs : "");
+      toast("Export started — check your downloads.");
+    },
+  }, h("div", { class: "grid" }, field("Calls received from (optional)", "from", "", { type: "datetime-local" }),
+    field("Calls received to (optional)", "to", "", { type: "datetime-local" })),
+  h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "primary" }, "Download export (.zip)")));
+  const arch = h("div", { class: "sub" }, h("span", { class: "muted" }, "Loading archive status…"));
+  api("GET", "/api/archive/status").then((st) => {
+    if (!st.enabled) {
+      arch.replaceChildren(h("strong", {}, "Call archive folder: not configured."),
+        h("div", { class: "muted" }, "Set [archive] dir in config.ini (for example I:\\CAD\\Calls) to keep a copy of every call on a network drive."));
+      return;
+    }
+    arch.replaceChildren(
+      h("div", {}, h("strong", {}, "Call archive folder: "), h("span", { class: "mono" }, st.dir)),
+      h("div", { class: st.last_error ? "error" : "" }, st.last_error ? `Problem: ${st.last_error} — will retry automatically.` :
+        `Last successful copy: ${st.last_ok ? fmt(st.last_ok) : "not yet"}.`),
+      h("div", {}, `${st.calls_total} calls total · ${st.calls_not_yet_archived} waiting to be copied · ${st.written_total} files written since server start`),
+      h("button", { class: "small", style: "margin-top:6px", onclick: () => act(() => api("POST", "/api/archive/run"), "Archive copy started").then(() => setTimeout(() => setView("export"), 1500)) }, "Copy now"));
+  }).catch((e) => arch.replaceChildren(h("span", { class: "error" }, e.message)));
+  const pager = h("div", { class: "sub" }, h("span", { class: "muted" }, "Loading Active911 status…"));
+  api("GET", "/api/alerts/status").then((st) => {
+    if (!st.enabled) {
+      pager.replaceChildren(h("strong", {}, "Active911 paging: off."),
+        h("div", { class: "muted" }, st.config_problem ? `Configuration problem: ${st.config_problem}` : "Set up in config.ini [active911] (IT)."));
+      return;
+    }
+    pager.replaceChildren(h("div", {}, h("strong", {}, "Active911 paging: on "), `for ${st.disciplines.map((d) => DISC_LABEL[d]).join(", ")}.`),
+      h("div", {}, `${st.sent} sent · ${st.pending} waiting · `, h("span", { class: st.failed ? "error" : "" }, `${st.failed} failed`),
+        st.last_sent ? ` · last sent ${fmt(st.last_sent)}` : ""),
+      st.last_error ? h("div", { class: "error" }, `Last problem: ${st.last_error}`) : null);
+  }).catch((e) => pager.replaceChildren(h("span", { class: "error" }, e.message)));
+  const today = new Date();
+  const dayInput = h("input", { type: "date", id: "daily-date", value: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}` });
+  const daily = h("div", { class: "sub" },
+    h("h3", { style: "margin-top:0" }, "Daily call log (PDF)"),
+    h("div", { class: "row" }, h("label", {}, "Day", dayInput),
+      h("button", { class: "primary", style: "align-self:flex-end", onclick: () => {
+        if (!dayInput.value) return;
+        window.location.href = "/api/export/daily-pdf?date=" + encodeURIComponent(dayInput.value);
+        toast("Downloading the daily call log…");
+      } }, "Download PDF")),
+    h("div", { class: "muted" }, "Lists every call received that day with units, on-scene and closed times, and dispositions."));
+  return h("div", { class: "view" }, h("h2", {}, "Export data"), arch, pager, daily,
+    h("p", {}, "Downloads every call, narrative entry, unit time, person, vehicle, unit status change, and the audit log as JSON and CSV — " +
+      "for import into Valcour when it returns or into a replacement system. Leave the dates blank to export everything."),
+    h("p", { class: "muted" }, "The export contains criminal justice information. Store it only on agency-controlled, encrypted media. The export itself is recorded in the audit log."),
+    f);
+}
+
+// ---------------------------------------------------------------- account
+function accountModal() {
+  const err = h("div", { class: "error" });
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const d = formData(f);
+      if (d.new_password !== d.confirm) { err.textContent = "Passwords do not match."; return; }
+      try { await api("POST", "/api/me/password", { current_password: d.current_password, new_password: d.new_password }); toast("Password changed"); closeModal(); }
+      catch (ex) { err.textContent = ex.message; }
+    },
+  }, h("h3", {}, "Change password"), h("div", { class: "grid" },
+    h("label", {}, "Current", h("input", { type: "password", name: "current_password", required: true, autocomplete: "current-password" })),
+    h("label", {}, "New", h("input", { type: "password", name: "new_password", required: true, autocomplete: "new-password" })),
+    h("label", {}, "Confirm", h("input", { type: "password", name: "confirm", required: true, autocomplete: "new-password" }))),
+  h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "primary" }, "Change password"), err));
+  openModal(h("div", {}, h("h2", {}, `Account — ${S.me.user.username}`),
+    h("p", { class: "muted" }, `Role: ${S.me.user.role}. Two-factor: ${S.me.user.totp_enabled ? "enabled" : "not enabled"}. Version ${S.me.version}.`),
+    f, !S.me.user.totp_enabled ? h("div", {}, h("h3", {}, "Two-factor sign-in"), mfaSetupBlock(async () => { closeModal(); await boot(); })) : null,
+    h("div", { style: "margin-top:12px" }, h("button", { onclick: closeModal }, "Close"))));
+}
+
+// ---------------------------------------------------------------- keyboard
+document.addEventListener("keydown", (e) => {
+  if (!S.me) return;
+  if (e.key === "F2") { e.preventDefault(); newCallModal(); }
+  else if (e.key === "Escape") { if ($("#modal")) closeModal(); else if (S.callId) closeDrawer(); }
+});
+window.addEventListener("beforeunload", (e) => {
+  const t = document.querySelector("#drawer textarea");
+  if (t && t.value.trim()) { e.preventDefault(); e.returnValue = ""; }
+});
+
+boot();
+
+</script>
+</body>
+</html>
