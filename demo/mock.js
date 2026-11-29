@@ -190,14 +190,14 @@
     return c;
   }
   // ------------------------------------------------------------------ primary officer / case notes / work queue
-  const OFFICER_ROLES = ["officer", "supervisor", "admin"];
+  const OFFICER_ROLES = ["officer", "supervisor", "admin", "dispatcher", "records"];  // anyone can be assigned
   const offLabel = (u) => u.full_name + (u.badge ? ` #${u.badge}` : "");
   function setPrimary(c, uid, how, at = iso()) {
     if ((c.primary_officer_id || null) === uid) return;
     const u = uid ? db.users.find((x) => x.id === uid && x.active && OFFICER_ROLES.includes(x.role)) : null;
-    if (uid && !u) throw new E(400, "Pick an active officer.");
+    if (uid && !u) throw new E(400, "Pick an active user.");
     Object.assign(c, { primary_officer_id: uid, casework_done_at: null, casework_done_by: null });
-    narr(c.id, u ? `Primary officer: ${offLabel(u)} (${how})` : "Primary officer cleared", "SYSTEM", at);
+    narr(c.id, u ? `Assigned to ${offLabel(u)} (${how})` : "Assignment cleared", "SYSTEM", at);
     touch(c);
   }
   function autoPrimary(c, at) {
@@ -438,22 +438,27 @@
     closeCall(c, clean(b.disposition, true), clean(b.note)); bump(); audit("CALL_CLOSE", "call", id); return { ok: true };
   });
   R("GET", "/api/officers", () => { need("view"); return { officers: db.users.filter((u) => u.active && OFFICER_ROLES.includes(u.role))
-    .map((u) => ({ id: u.id, name: offLabel(u), role: u.role })).sort((a, b2) => a.name.localeCompare(b2.name)) }; });
+    .map((u) => ({ id: u.id, name: offLabel(u), role: u.role }))
+    .sort((a, b2) => (["officer", "supervisor"].includes(b2.role) - ["officer", "supervisor"].includes(a.role)) || a.name.localeCompare(b2.name)) }; });
   R("POST", "/api/calls/(\\d+)/primary-officer", (b, q, id) => {
     const c = getCall(id); const uid = b.user_id == null ? null : Number(b.user_id);
-    if (can("call.edit") || can("report.approve")) {
-      if (c.status === "CLOSED" && !can("report.approve")) throw new E(409, "The call is closed. A supervisor must change the primary officer.");
+    const closed = c.status === "CLOSED";
+    if (can("report.approve")) setPrimary(c, uid, uid === session.id ? "assigned to self" : "set by " + session.username);
+    else if (uid === session.id) {
+      if (closed && c.primary_officer_id) throw new E(409, "This closed call is already assigned. Ask a supervisor to reassign it.");
+      setPrimary(c, uid, "assigned to self");
+    } else if (can("call.edit")) {
+      if (closed) throw new E(409, "The call is closed. A supervisor must change who it's assigned to.");
       setPrimary(c, uid, "set by " + session.username);
-    } else if (uid === session.id && can("report.write")) {
-      if (c.status === "CLOSED") throw new E(409, "The call is closed. Ask a supervisor to make you the primary officer.");
-      setPrimary(c, uid, "taken by the officer");
-    } else throw new E(403, "You can only make yourself the primary officer.");
+    } else throw new E(403, "You can only assign a call to yourself.");
     bump(); audit("PRIMARY_OFFICER", "call", id); return { ok: true };
   });
   R("POST", "/api/calls/(\\d+)/case-notes", (b, q, id) => {
     need("view"); const c = getCall(id); const text = clean(b.text);
     if (!text) throw new E(400, "'text' is required.");
-    db.caseNotes.push({ id: nextId("cn"), call_id: id, user_id: session.id, at: iso(), text, edited_at: null, versions: [] }); touch(c); bump();
+    db.caseNotes.push({ id: nextId("cn"), call_id: id, user_id: session.id, at: iso(), text, edited_at: null, versions: [] }); touch(c);
+    if (!c.primary_officer_id) setPrimary(c, session.id, "wrote a field note");
+    bump();
     audit("CASE_NOTE_ADD", "call", id); return { ok: true };
   });
   R("PUT", "/api/case-notes/(\\d+)", (b, q, id) => {
@@ -685,8 +690,8 @@
   const getRep = (id) => { const r = T.reports.find((x) => x.id === id); if (!r) throw new E(404, "Report not found."); return r; };
   const userName = (uid) => { const u = db.users.find((x) => x.id === uid); return u ? u.full_name + (u.badge ? ` #${u.badge}` : "") : null; };
   const ageOn = (dob, when) => { if (!dob) return null; const b = new Date(dob), w = new Date(when || Date.now()); let a = w.getFullYear() - b.getFullYear(); if (w.getMonth() < b.getMonth() || (w.getMonth() === b.getMonth() && w.getDate() < b.getDate())) a--; return a; };
-  const editable = (r) => ["DRAFT", "RETURNED"].includes(r.status) && can("report.write") && (r.author_id === session.id || can("report.approve") || session.role === "records");
-  const mustEdit = (r) => { need("report.write"); if (!["DRAFT", "RETURNED"].includes(r.status)) throw new E(409, "This report has been submitted and is locked. Add a supplement, or ask a supervisor to return it for changes."); if (!editable(r)) throw new E(403, "Only the report's author, records staff or a supervisor can change it."); };
+  const editable = (r) => ["DRAFT", "RETURNED"].includes(r.status) && can("report.write") && r.author_id === session.id;
+  const mustEdit = (r) => { need("report.write"); if (!["DRAFT", "RETURNED"].includes(r.status)) throw new E(409, "This report has been submitted and is locked. Add a supplement, or ask a supervisor to return it for changes."); if (!editable(r)) throw new E(403, "Only the person who started this report can change it."); };
   const vstr = (b, k) => (b[k] === undefined || b[k] === null || String(b[k]).trim() === "" ? null : String(b[k]).trim());
   function validate(r) {
     const offs = T.offenses.filter((o) => o.report_id === r.id && (OFF[o.offense_code] || {}).group === "A");
@@ -760,7 +765,8 @@
       .sort((a, b2) => order[a.status] - order[b2.status] || (a.updated_at < b2.updated_at ? 1 : -1))
       .map((r) => ({ ...r, author: userName(r.author_id), offenses: T.offenses.filter((o) => o.report_id === r.id).map((o) => o.offense_code).join(", ") || null })) };
   });
-  R("POST", "/api/reports", (b) => { need("report.write"); const [r, n] = newReport(b, session); audit("REPORT_CREATE", "rpt_reports", r.id); bump(); return { id: r.id, report_number: r.report_number, people_not_linked: n }; });
+  R("POST", "/api/reports", (b) => { need("report.write"); const [r, n] = newReport(b, session);
+    if (r.call_id) { const c = getCall(r.call_id); if (!c.primary_officer_id) setPrimary(c, session.id, "started a report"); } audit("REPORT_CREATE", "rpt_reports", r.id); bump(); return { id: r.id, report_number: r.report_number, people_not_linked: n }; });
   R("GET", "/api/reports/(\\d+)", (b, q, id) => {
     need("report.view");
     const r = getRep(id);

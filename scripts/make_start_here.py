@@ -290,7 +290,7 @@ def build(out):
                  ["Find an old call", "<b>Inactive</b> lists closed calls, newest first. <b>Search</b> finds any call by name, plate, address or unit."],
                  ["Look up a person, place or vehicle", "Click <b>Records</b>. On a call, click <b>Link</b> next to a "
                                                         "person or vehicle to connect it to their record or create one."],
-                 ["Case notes (officers)", "Your closed calls wait in <b>Work queue</b>: add notes, then <b>Mark case notes complete</b>."],
+                 ["Work queue / field notes", "<b>Assign to me</b> on a call to take it. Closed calls assigned to you wait in <b>Work queue</b>."],
                  ["Write a report (officers)", "Open the call and click <b>Write report</b>. Fix anything in the yellow "
                                                "box, then <b>Submit for approval</b>."],
                  ["See a red CAUTION banner", "Read it to the responding units. It comes from the records. Confirm "

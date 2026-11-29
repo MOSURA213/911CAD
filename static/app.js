@@ -312,7 +312,7 @@ async function refreshAll() {
 // ---------------------------------------------------------------- shell
 function renderShell() {
   const views = [["board", "Board"], ["inactive", "Inactive"]];
-  if (can("report.write") || can("report.approve")) views.push(["queue", "Work queue"]);
+  views.push(["queue", "Work queue"]);
   views.push(["search", "Search"]);
   if (can("rms.view")) views.push(["records", "Records"]);
   if (can("admin") || can("unit.manage")) views.push(["admin", "Admin"]);
@@ -904,18 +904,18 @@ function caseNotesBlock(c, d) {
   const po = d.primary_officer;
   const mine = po && po.id === S.me.user.id;
   const canSet = (can("call.edit") && !closed) || can("report.approve");
-  const poRow = h("div", { class: "row" }, h("span", { class: "muted" }, "Primary officer:"),
-    po ? h("strong", {}, po.name) : h("span", { class: "muted" }, "none yet"));
+  const canTake = !mine && (!closed || !po || can("report.approve"));
+  const poRow = h("div", { class: "row" }, h("span", { class: "muted" }, "Assigned to:"),
+    po ? h("strong", {}, po.name) : h("span", { class: "muted" }, "nobody yet"),
+    canTake ? h("button", { class: "small primary no-print", onclick: () =>
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: S.me.user.id }), "Assigned to you") }, "Assign to me") : null);
   if (canSet) {
-    const sel = h("select", { style: "width:auto" }, h("option", { value: "" }, po ? "Change to…" : "Choose officer…"));
+    const sel = h("select", { style: "width:auto" }, h("option", { value: "" }, po ? "Reassign to…" : "Assign to…"));
     officerList().then((list) => sel.append(...list.map((o) => h("option", { value: o.id }, o.name)))).catch(() => {});
     poRow.append(sel, h("button", { class: "small no-print", onclick: () => sel.value &&
-      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: Number(sel.value) }), "Primary officer set") }, "Set"));
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: Number(sel.value) }), "Assigned") }, "Set"));
     if (po) poRow.append(h("button", { class: "small no-print", onclick: () =>
-      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: null }), "Primary officer cleared") }, "clear"));
-  } else if (can("report.write") && !closed && !mine) {
-    poRow.append(h("button", { class: "small no-print", onclick: () =>
-      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: S.me.user.id }), "You're the primary officer") }, "I'm primary"));
+      act(() => api("POST", `/api/calls/${c.id}/primary-officer`, { user_id: null }), "Assignment cleared") }, "clear"));
   }
   let status = null;
   if (po && c.casework_done_at) {
@@ -929,6 +929,8 @@ function caseNotesBlock(c, d) {
           .then((ok) => ok && act(() => api("POST", `/api/calls/${c.id}/casework`, { done: true }), "Case notes complete")) }, "Mark case notes complete") : null);
   } else if (po) {
     status = h("div", { class: "muted" }, `When this call is closed it goes to ${mine ? "your" : po.name + "'s"} work queue for case notes.`);
+  } else {
+    status = h("div", { class: "muted" }, "Writing a report or field note on this call assigns it to you.");
   }
   const notes = d.case_notes || [];
   const noteEl = (n) => {
@@ -958,17 +960,17 @@ function caseNotesBlock(c, d) {
   const list = notes.length ? h("div", { class: "case-notes" }, notes.map(noteEl)) : h("div", { class: "muted" }, "No case notes yet.");
   let form = null;
   if (can("view")) {
-    const ta = h("textarea", { rows: 4, maxlength: 20000, placeholder: "Case note: what you did, who you spoke to, follow-up… (Ctrl+Enter to save)" });
+    const ta = h("textarea", { rows: 4, maxlength: 20000, placeholder: "Field note: what you did, who you spoke to, follow-up… (Ctrl+Enter to save)" });
     const save = () => {
       if (!ta.value.trim()) return;
-      act(() => api("POST", `/api/calls/${c.id}/case-notes`, { text: ta.value }), "Case note saved");
+      act(() => api("POST", `/api/calls/${c.id}/case-notes`, { text: ta.value }), "Field note saved");
     };
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); save(); } });
     form = h("div", { class: "no-print", style: "margin-top:6px" }, ta,
-      h("div", { class: "row", style: "margin-top:4px" }, h("button", { class: "primary", onclick: save }, "Add case note"),
+      h("div", { class: "row", style: "margin-top:4px" }, h("button", { class: "primary", onclick: save }, "Add field note"),
         h("span", { class: "muted" }, "You can edit only your own notes; earlier versions are kept.")));
   }
-  return h("div", {}, h("h3", {}, "Primary officer & case notes"), poRow, status, list, form);
+  return h("div", {}, h("h3", {}, "Assigned to & field notes"), poRow, status, list, form);
 }
 
 function queueView() {
@@ -978,14 +980,14 @@ function queueView() {
   const info = h("span", { class: "muted" });
   const offSel = h("select", { style: "width:auto", onchange: (e) => { st.officer = e.target.value; load(); } },
     h("option", { value: String(S.me.user.id) }, "My work queue"),
-    supervisor ? h("option", { value: "all", selected: st.officer === "all" }, "All officers") : null);
+    supervisor ? h("option", { value: "all", selected: st.officer === "all" }, "Everyone") : null);
   if (supervisor) officerList().then((list) => offSel.append(...list.filter((o) => o.id !== S.me.user.id)
     .map((o) => h("option", { value: o.id, selected: st.officer === String(o.id) }, o.name)))).catch(() => {});
   const showSel = h("select", { style: "width:auto", onchange: (e) => { st.show = e.target.value; load(); } },
     h("option", { value: "open", selected: st.show === "open" }, "Waiting for case notes"),
     h("option", { value: "done", selected: st.show === "done" }, "Completed (recent)"));
   const cols = () => ["Call #", "Closed", "Type", "Location", "Disposition", "Case #", "Notes", "Last note"]
-    .concat(st.officer === "all" ? ["Officer"] : []).concat(st.show === "done" ? ["Completed"] : []);
+    .concat(st.officer === "all" ? ["Assigned to"] : []).concat(st.show === "done" ? ["Completed"] : []);
   const thead = h("thead", {});
   async function load() {
     thead.replaceChildren(h("tr", {}, cols().map((t) => h("th", {}, t))));
@@ -1009,8 +1011,8 @@ function queueView() {
   load();
   return h("div", { class: "view" },
     h("div", { class: "row" }, h("h2", { style: "margin:0" }, "Work queue"), info),
-    h("p", { class: "muted" }, "Closed calls where you're the primary officer stay here until you write your case notes and click " +
-      "“Mark case notes complete” on the call."),
+    h("p", { class: "muted" }, "Closed calls assigned to you stay here until you write your notes and click " +
+      "“Mark case notes complete” on the call. Use “Assign to me” on a call, or write a report or field note on an unassigned call, to take it."),
     h("div", { class: "row", style: "margin:8px 0" }, offSel, showSel),
     h("table", {}, thead, tbody));
 }
@@ -1078,7 +1080,7 @@ function inactiveView() {
       sel("range", INACTIVE_RANGES), custom,
       sel("disc", [["", "All departments"], ["POLICE", "Police"], ["FIRE", "Fire"], ["EMS", "EMS"]]),
       typeSel, text),
-    h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Received", "Type", "Location", "Units", "Closed", "Disposition", "Primary officer", "Case #"]
+    h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Received", "Type", "Location", "Units", "Closed", "Disposition", "Assigned to", "Case #"]
       .map((t, i) => h("th", { class: [1, 5, 7, 8].includes(i) ? "hide-sm" : "" }, t)))), tbody),
     h("div", { class: "row", style: "margin-top:8px" }, more));
 }

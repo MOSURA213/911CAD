@@ -66,6 +66,7 @@ DAY ONE (about an hour)
    - Officers click "Write report" on a call. CapitalCAD fills in what it
      knows and lists any NIBRS items still missing before it can be
      submitted.
+   - Only the person who started a report can edit it.
    - Supervisors: Records > Reports > status "Awaiting approval". Approve,
      or "Return for changes" with a reason. You can't approve your own
      report - another supervisor (or the admin) must.
@@ -73,15 +74,15 @@ DAY ONE (about an hour)
    - Evidence: every movement (checked out to the lab, back in, released,
      destroyed) is recorded in the item's chain of custody and can't be
      changed later. Disposal needs the method and the authority.
-   - WORK QUEUE: when a call is closed it goes to its primary officer's
-     Work queue tab (the red number on the tab). The officer writes case
-     notes on the call, then clicks "Mark case notes complete".
-     Anyone can add case notes to any call. Only the person who wrote a
-     note can edit it (not supervisors, not the admin); the earlier
-     versions are kept under "history" on the note. Notes can't be deleted. Officers
-     must sign on to their unit (bar at the top) for this to happen
-     automatically. Supervisors: Work queue > "All officers" shows what's
-     outstanding for everyone.
+   - WORK QUEUE: when a call is closed it goes to the Work queue of the
+     person it's assigned to (the red number on the tab). They write
+     field notes on the call, then click "Mark case notes complete".
+     Anyone can add field notes to any call. Field notes and reports can
+     be edited only by the person who wrote them (not supervisors, not the
+     admin); earlier versions of a note are kept under "history". Notes
+     can't be deleted. Officers must sign on to their unit (bar at the
+     top) to be assigned automatically. Supervisors: Work queue >
+     "Everyone" shows what's outstanding for everyone.
    - Monthly NIBRS: Export tab > "NIBRS crime data" (supervisor/records).
      Confirm with the state's incident-based reporting program how they
      want to receive it before the first submission.
@@ -127,10 +128,12 @@ DAY ONE (about an hour)
        "Page EMS" on the call for a second alarm or new information.
        The call shows "Active911 alert sent". If it says FAILED, page the
        crews another way (radio/tones) - the CAD keeps retrying.
-     - PRIMARY OFFICER: the officer signed on to the first unit sent
-       becomes the call's primary officer automatically. Change it under
-       "Primary officer & case notes" on the call if needed (after the
-       call is closed, only a supervisor can change it).
+     - ASSIGNED TO: the officer signed on to the first unit sent is
+       assigned the call automatically. Anyone (dispatchers too) can click
+       "Assign to me" on an open call, or on a closed call nobody has.
+       Writing a report or field note on an unassigned call assigns it to
+       you. Dispatch can assign anyone while the call is open; after it's
+       closed only a supervisor can reassign it.
      - CALL SHEETS FOR FIRE / EMS: when a Fire or EMS call is done, open it
        and click "Fire call sheet (PDF)" or "EMS call sheet (PDF)" under
        Call sheets. It fills in the department's own call sheet from the
@@ -156,7 +159,7 @@ Daily           Daily call log PDF goes to the I: drive automatically.
                 Any day's log can also be downloaded: Export tab >
                 Daily call log (PDF).
 Each shift      Export tab: Active911 paging shows "on" and 0 failed.
-Weekly          Work queue > All officers: follow up on old items.
+Weekly          Work queue > Everyone: follow up on old items.
                 Audit tab: should say "Audit chain verified". Look over
                 failed sign-ins, ACCESS_DENIED, EXPORT and CALL_REOPEN.
                 Export tab: confirm the I: drive copy shows no errors.

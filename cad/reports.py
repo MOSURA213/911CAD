@@ -1,7 +1,7 @@
 """Incident reports, arrests, and property & evidence (with chain of custody), plus the NIBRS export.
 
 Report workflow: DRAFT -> SUBMITTED -> APPROVED, or SUBMITTED -> RETURNED -> (fix) -> SUBMITTED.
-Drafts and returned reports can be edited by their author (and records staff/supervisors). Submitted and approved
+Drafts and returned reports can be edited only by their author. Submitted and approved
 reports are locked; later information goes in supplements, which are append-only. A supervisor cannot approve their
 own report. Submitting and approving require the report to pass the NIBRS data-quality checks.
 """
@@ -57,7 +57,8 @@ def get_report(c, req, rid):
 
 
 def _is_editor(req, r):
-    return r["author_id"] == req.user["id"] or can(req.user, "report.approve") or req.user["role"] == "records"
+    """A report belongs to whoever started it: only they can change its contents (supervisors approve or return it)."""
+    return r["author_id"] == req.user["id"]
 
 
 def _require_editable(req, r):
@@ -66,7 +67,7 @@ def _require_editable(req, r):
         raise ApiError(409, "This report has been submitted and is locked. Add a supplement, or ask a supervisor to "
                             "return it for changes.")
     if not _is_editor(req, r):
-        raise ApiError(403, "Only the report's author, records staff or a supervisor can change it.")
+        raise ApiError(403, "Only the person who started this report can change it.")
 
 
 def _touch_report(c, rid):
@@ -122,6 +123,8 @@ def create_report(req):
                           (rid, v["rms_vehicle_id"], v["role"] if v["role"] in VEHICLE_ROLES else "INVOLVED"))
             add_narrative(c, req, call["id"], f"Report {number} started by {req.user['username']}", "SYSTEM")
             touch_call(c, call["id"])
+            from .workqueue import claim_if_unassigned
+            claim_if_unassigned(c, req, call["id"], "started a report")
         db.audit(c, req.user, req.ip, "REPORT_CREATE", "rpt_reports", rid, {"report_number": number,
                                                                              "call_id": call["id"] if call else None})
     return {"id": rid, "report_number": number, "people_not_linked": unlinked}

@@ -10,14 +10,15 @@
 from .api import ApiError, ROUTES, _r, add_narrative, can, get_call, require, s, touch_call
 from .util import now_iso, rows_to_list
 
-OFFICER_ROLES = ("officer", "supervisor", "admin")
+# Anyone can be assigned a call (dispatchers included); officers are listed first in the picker.
+ASSIGNABLE_ROLES = ("officer", "supervisor", "admin", "dispatcher", "records")
 
 
 def _officer(c, req, user_id):
     r = c.execute("SELECT id, full_name, badge, role, active FROM users WHERE id=? AND agency_id=?",
                   (user_id, req.app.agency_id)).fetchone()
-    if not r or not r["active"] or r["role"] not in OFFICER_ROLES:
-        raise ApiError(400, "Pick an active officer.")
+    if not r or not r["active"] or r["role"] not in ASSIGNABLE_ROLES:
+        raise ApiError(400, "Pick an active user.")
     return r
 
 
@@ -33,7 +34,7 @@ def set_primary(c, req, call, user_id, how):
     c.execute("UPDATE calls SET primary_officer_id=?, casework_done_at=NULL, casework_done_by=NULL WHERE id=?",
               (user_id, call["id"]))
     touch_call(c, call["id"])
-    add_narrative(c, req, call["id"], f"Primary officer: {name} ({how})" if name else "Primary officer cleared", "SYSTEM")
+    add_narrative(c, req, call["id"], f"Assigned to {name} ({how})" if name else "Assignment cleared", "SYSTEM")
     req.app.db.audit(c, req.user, req.ip, "PRIMARY_OFFICER", "call", call["id"],
                      {"from": call.get("primary_officer_id"), "to": user_id, "how": how})
 
@@ -45,10 +46,17 @@ def auto_primary(c, req, call_id):
     if call.get("primary_officer_id"):
         return
     r = c.execute("SELECT cu.officer_user_id FROM call_units cu JOIN users u ON u.id = cu.officer_user_id"
-                  " WHERE cu.call_id=? AND u.active=1 AND u.role IN ('officer','supervisor','admin')"
+                  " WHERE cu.call_id=? AND u.active=1"
                   " ORDER BY cu.is_primary DESC, cu.dispatched_at, cu.id LIMIT 1", (call_id,)).fetchone()
     if r:
         set_primary(c, req, call, r[0], "signed on to the primary unit")
+
+
+def claim_if_unassigned(c, req, call_id, how):
+    """Writing a report or field note on a call nobody is assigned to assigns it to you."""
+    call = dict(c.execute("SELECT * FROM calls WHERE id=?", (call_id,)).fetchone())
+    if not call.get("primary_officer_id"):
+        set_primary(c, req, call, req.user["id"], how)
 
 
 def enrich_call_detail(c, req, out):
@@ -73,27 +81,31 @@ def enrich_call_detail(c, req, out):
 def list_officers(req):
     require(req, "view")
     return {"officers": [{"id": r["id"], "name": officer_label(r), "role": r["role"]} for r in req.app.db.conn().execute(
-        "SELECT id, full_name, badge, role FROM users WHERE agency_id=? AND active=1 AND role IN (?,?,?)"
-        " ORDER BY full_name COLLATE NOCASE", (req.app.agency_id, *OFFICER_ROLES))]}
+        "SELECT id, full_name, badge, role FROM users WHERE agency_id=? AND active=1 AND role IN (?,?,?,?,?)"
+        " ORDER BY role NOT IN ('officer','supervisor'), full_name COLLATE NOCASE", (req.app.agency_id, *ASSIGNABLE_ROLES))]}
 
 
 def primary_officer(req, call_id):
-    """Body {user_id}: dispatch/supervisors set anyone (or null to clear); an officer may take an open call."""
+    """Body {user_id}. Supervisors set anyone at any time (or null to clear); dispatch sets anyone while the call is
+    open; anyone can assign a call to themselves while it's open, or after it's closed if nobody has it."""
     uid = req.body.get("user_id")
     if uid is not None and not isinstance(uid, int):
         raise ApiError(400, "Invalid officer.")
     with req.app.db.tx() as c:
         call = get_call(c, req, call_id)
-        if can(req.user, "call.edit") or can(req.user, "report.approve"):
-            if call["status"] == "CLOSED" and not can(req.user, "report.approve"):
-                raise ApiError(409, "The call is closed. A supervisor must change the primary officer.")
+        closed, taken = call["status"] == "CLOSED", bool(call.get("primary_officer_id"))
+        if can(req.user, "report.approve"):
+            how = "assigned to self" if uid == req.user["id"] else "set by " + req.user["username"]
+        elif uid == req.user["id"] and req.user["id"] is not None:
+            if closed and taken:
+                raise ApiError(409, "This closed call is already assigned. Ask a supervisor to reassign it.")
+            how = "assigned to self"
+        elif can(req.user, "call.edit"):
+            if closed:
+                raise ApiError(409, "The call is closed. A supervisor must change who it's assigned to.")
             how = "set by " + req.user["username"]
-        elif uid == req.user["id"] and can(req.user, "report.write"):
-            if call["status"] == "CLOSED":
-                raise ApiError(409, "The call is closed. Ask a supervisor to make you the primary officer.")
-            how = "taken by the officer"
         else:
-            raise ApiError(403, "You can only make yourself the primary officer.")
+            raise ApiError(403, "You can only assign a call to yourself.")
         set_primary(c, req, call, uid, how)
     return {"ok": True}
 
@@ -106,6 +118,7 @@ def add_case_note(req, call_id):
         nid = c.execute("INSERT INTO call_case_notes(call_id, user_id, at, text) VALUES (?,?,?,?)",
                         (call_id, req.user["id"], now_iso(), text)).lastrowid
         touch_call(c, call_id)
+        claim_if_unassigned(c, req, call_id, "wrote a field note")
         req.app.db.audit(c, req.user, req.ip, "CASE_NOTE_ADD", "call", call_id, {"note_id": nid, "length": len(text)})
     req.app.archiver.poke()
     return {"ok": True, "id": nid}
@@ -142,7 +155,7 @@ def casework(req, call_id):
         if done and call["status"] != "CLOSED":
             raise ApiError(409, "The call is still open. Case notes can be completed once it's closed.")
         if done and not call.get("primary_officer_id"):
-            raise ApiError(409, "Set a primary officer first.")
+            raise ApiError(409, "Assign the call to someone first.")
         if done and not c.execute("SELECT 1 FROM call_case_notes WHERE call_id=? LIMIT 1", (call_id,)).fetchone():
             raise ApiError(400, "Write at least one case note first.")
         c.execute("UPDATE calls SET casework_done_at=?, casework_done_by=? WHERE id=?",

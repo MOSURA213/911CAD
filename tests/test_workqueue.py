@@ -107,7 +107,7 @@ class WorkQueueTest(unittest.TestCase):
                and n.startswith(d["call"]["call_number"])][0]
         with open(txt, encoding="utf-8") as f:
             body = f.read()
-        self.assertIn("PRIMARY OFFICER: Kim Hale", body)
+        self.assertIn("ASSIGNED TO (PRIMARY): Kim Hale", body)
         self.assertIn("Spoke with resident.", body)
         self.hale.call("POST", f"/api/units/{self.units['P1']['id']}/signoff", {})
 
@@ -146,8 +146,7 @@ class WorkQueueTest(unittest.TestCase):
         # An officer can take an open call, but not assign it to someone else.
         self.ruiz.call("POST", f"/api/calls/{cid}/primary-officer", {"user_id": self.ids["hale"]}, expect=403)
         self.ruiz.call("POST", f"/api/calls/{cid}/primary-officer", {"user_id": self.ids["ruiz"]})
-        # Dispatch can reassign while open; a dispatcher can't be the primary officer.
-        self.disp.call("POST", f"/api/calls/{cid}/primary-officer", {"user_id": self.ids["dana"]}, expect=400)
+        # Dispatch can reassign while open.
         self.disp.call("POST", f"/api/calls/{cid}/primary-officer", {"user_id": self.ids["hale"]})
         self.disp.call("POST", f"/api/calls/{cid}/close", {"disposition": "ASSISTED"})
         self.assertIn(cid, self.queue(self.hale))
@@ -157,7 +156,37 @@ class WorkQueueTest(unittest.TestCase):
         self.assertNotIn(cid, self.queue(self.hale))
         self.assertIn(cid, self.queue(self.ruiz))
         narrative = " ".join(n["text"] for n in self.disp.call("GET", f"/api/calls/{cid}")["narrative"])
-        self.assertIn("Primary officer: Sam Ruiz", narrative)
+        self.assertIn("Assigned to Sam Ruiz", narrative)
+
+    def test_dispatcher_assigns_to_self(self):
+        cid = self.new_call()
+        self.disp.call("POST", f"/api/calls/{cid}/primary-officer", {"user_id": self.ids["dana"]})
+        self.disp.call("POST", f"/api/calls/{cid}/close", {"disposition": "ASSISTED"})
+        self.assertIn(cid, self.queue(self.disp))
+        self.disp.call("POST", f"/api/calls/{cid}/case-notes", {"text": "Called RP back, resolved."})
+        self.disp.call("POST", f"/api/calls/{cid}/casework", {"done": True})
+        self.assertNotIn(cid, self.queue(self.disp))
+        # A closed call nobody has can be taken; one someone else has can't (supervisor reassigns).
+        free = self.new_call()
+        self.disp.call("POST", f"/api/calls/{free}/close", {"disposition": "ASSISTED"})
+        self.hale.call("POST", f"/api/calls/{free}/primary-officer", {"user_id": self.ids["hale"]})
+        self.disp.call("POST", f"/api/calls/{free}/primary-officer", {"user_id": self.ids["dana"]}, expect=409)
+        self.assertIn(free, self.queue(self.hale))
+
+    def test_report_or_field_note_claims_unassigned_call(self):
+        a = self.new_call()
+        self.ruiz.call("POST", f"/api/calls/{a}/case-notes", {"text": "Field note"})
+        self.assertEqual(self.disp.call("GET", f"/api/calls/{a}")["primary_officer"]["id"], self.ids["ruiz"])
+        self.hale.call("POST", f"/api/calls/{a}/case-notes", {"text": "Backup note"})  # already assigned: unchanged
+        self.assertEqual(self.disp.call("GET", f"/api/calls/{a}")["primary_officer"]["id"], self.ids["ruiz"])
+        b = self.new_call()
+        rid = self.hale.call("POST", "/api/reports", {"call_id": b})["id"]
+        self.assertEqual(self.disp.call("GET", f"/api/calls/{b}")["primary_officer"]["id"], self.ids["hale"])
+        # Only the report's author can edit it - not another officer, a supervisor or the admin.
+        self.hale.call("PUT", f"/api/reports/{rid}", {"narrative": "Hale's draft"})
+        for cl in (self.ruiz, self.sgt, self.a):
+            cl.call("PUT", f"/api/reports/{rid}", {"narrative": "someone else"}, expect=403)
+        self.assertEqual(self.hale.call("GET", f"/api/reports/{rid}")["report"]["narrative"], "Hale's draft")
 
     def test_queue_visibility(self):
         cid = self.new_call()
@@ -168,7 +197,8 @@ class WorkQueueTest(unittest.TestCase):
         self.assertIn(cid, self.queue(self.sgt, officer="all"))
         names = [o["name"] for o in self.disp.call("GET", "/api/officers")["officers"]]
         self.assertIn("Kim Hale", names)
-        self.assertNotIn("Dana Disp", names)
+        self.assertIn("Dana Disp", names)  # dispatchers can be assigned too
+        self.assertLess(names.index("Sam Ruiz"), names.index("Dana Disp"))  # officers listed first
 
     def test_close_without_officer_and_unsigned_units(self):
         cid = self.new_call(["P2"])  # nobody signed on to P2

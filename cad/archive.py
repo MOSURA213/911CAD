@@ -152,10 +152,10 @@ def render_text(rec, agency):
         txt = n["text"].replace("\n", "\n" + " " * 34)
         w(f"  {local(n['at'])}  {who:<12}{'*' if n['entry_type'] == 'SYSTEM' else ' '} {txt}")
     w("")
-    w(f"PRIMARY OFFICER: {rec.get('primary_officer') or '-'}"
+    w(f"ASSIGNED TO (PRIMARY): {rec.get('primary_officer') or '-'}"
       + (f"   (case notes completed {local(rec['casework_done_at'])})" if rec.get("casework_done_at") else ""))
     if rec.get("case_notes"):
-        w("CASE NOTES")
+        w("FIELD / CASE NOTES")
         for n in rec["case_notes"]:
             who = n["full_name"] + (f" #{n['badge']}" if n["badge"] else "")
             w(f"  {local(n['at'])}  {who}" + (f"  (edited {local(n['edited_at'])})" if n.get("edited_at") else ""))
