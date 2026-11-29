@@ -170,6 +170,15 @@ tr.st-CLOSED td { color: var(--muted); }
 .caution-banner .small-note { font-size: 11px; color: var(--muted); }
 .flagset { border: 1px solid var(--line); border-radius: 6px; margin: 10px 0 0; padding: 6px 10px 10px; }
 .flagset legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+/* Reports */
+.modal.wide { width: min(1100px, 100%); }
+.problems { border: 2px solid var(--warn); border-radius: 6px; padding: 8px 10px; margin: 8px 0; background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.problems ul { margin: 4px 0 0; padding-left: 20px; }
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+.picker { border: 1px dashed var(--line); border-radius: 6px; padding: 8px; margin-top: 6px; }
+.picker details summary { cursor: pointer; color: var(--accent); margin-top: 6px; }
+.pre { white-space: pre-wrap; word-break: break-word; }
+.scroll-x { overflow-x: auto; }
 
 
 /* Demo page: follow the viewer's light/dark setting when no explicit choice is made. */
@@ -203,6 +212,7 @@ header.top, .officerbar, .view {
 <div id="app"><div class="loading">Loading…</div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
+window.CAD_DEMO_REF = {"ref": {"nibrs_offenses": [{"code": "09A", "description": "Murder & Nonnegligent Manslaughter", "group": "A", "against": "PERSON"}, {"code": "09B", "description": "Negligent Manslaughter", "group": "A", "against": "PERSON"}, {"code": "09C", "description": "Justifiable Homicide", "group": "A", "against": "PERSON"}, {"code": "100", "description": "Kidnapping/Abduction", "group": "A", "against": "PERSON"}, {"code": "11A", "description": "Rape", "group": "A", "against": "PERSON"}, {"code": "11B", "description": "Sodomy", "group": "A", "against": "PERSON"}, {"code": "11C", "description": "Sexual Assault With An Object", "group": "A", "against": "PERSON"}, {"code": "11D", "description": "Fondling", "group": "A", "against": "PERSON"}, {"code": "120", "description": "Robbery", "group": "A", "against": "PROPERTY"}, {"code": "13A", "description": "Aggravated Assault", "group": "A", "against": "PERSON"}, {"code": "13B", "description": "Simple Assault", "group": "A", "against": "PERSON"}, {"code": "13C", "description": "Intimidation", "group": "A", "against": "PERSON"}, {"code": "200", "description": "Arson", "group": "A", "against": "PROPERTY"}, {"code": "210", "description": "Extortion/Blackmail", "group": "A", "against": "PROPERTY"}, {"code": "220", "description": "Burglary/Breaking & Entering", "group": "A", "against": "PROPERTY"}, {"code": "23A", "description": "Pocket-picking", "group": "A", "against": "PROPERTY"}, {"code": "23B", "description": "Purse-snatching", "group": "A", "against": "PROPERTY"}, {"code": "23C", "description": "Shoplifting", "group": "A", "against": "PROPERTY"}, {"code": "23D", "description": "Theft From Building", "group": "A", "against": "PROPERTY"}, {"code": "23E", "description": "Theft From Coin-Operated Machine or Device", "group": "A", "against": "PROPERTY"}, {"code": "23F", "description": "Theft From Motor Vehicle", "group": "A", "against": "PROPERTY"}, {"code": "23G", "description": "Theft of Motor Vehicle Parts or Accessories", "group": "A", "against": "PROPERTY"}, {"code": "23H", "description": "All Other Larceny", "group": "A", "against": "PROPERTY"}, {"code": "240", "description": "Motor Vehicle Theft", "group": "A", "against": "PROPERTY"}, {"code": "250", "description": "Counterfeiting/Forgery", "group": "A", "against": "PROPERTY"}, {"code": "26A", "description": "False Pretenses/Swindle/Confidence Game", "group": "A", "against": "PROPERTY"}, {"code": "26B", "description": "Credit Card/Automated Teller Machine Fraud", "group": "A", "against": "PROPERTY"}, {"code": "26C", "description": "Impersonation", "group": "A", "against": "PROPERTY"}, {"code": "26D", "description": "Welfare Fraud", "group": "A", "against": "PROPERTY"}, {"code": "26E", "description": "Wire Fraud", "group": "A", "against": "PROPERTY"}, {"code": "26F", "description": "Identity Theft", "group": "A", "against": "PROPERTY"}, {"code": "26G", "description": "Hacking/Computer Invasion", "group": "A", "against": "PROPERTY"}, {"code": "270", "description": "Embezzlement", "group": "A", "against": "PROPERTY"}, {"code": "280", "description": "Stolen Property Offenses", "group": "A", "against": "PROPERTY"}, {"code": "290", "description": "Destruction/Damage/Vandalism of Property", "group": "A", "against": "PROPERTY"}, {"code": "35A", "description": "Drug/Narcotic Violations", "group": "A", "against": "SOCIETY"}, {"code": "35B", "description": "Drug Equipment Violations", "group": "A", "against": "SOCIETY"}, {"code": "36A", "description": "Incest", "group": "A", "against": "PERSON"}, {"code": "36B", "description": "Statutory Rape", "group": "A", "against": "PERSON"}, {"code": "370", "description": "Pornography/Obscene Material", "group": "A", "against": "SOCIETY"}, {"code": "39A", "description": "Betting/Wagering", "group": "A", "against": "SOCIETY"}, {"code": "39B", "description": "Operating/Promoting/Assisting Gambling", "group": "A", "against": "SOCIETY"}, {"code": "39C", "description": "Gambling Equipment Violations", "group": "A", "against": "SOCIETY"}, {"code": "39D", "description": "Sports Tampering", "group": "A", "against": "SOCIETY"}, {"code": "40A", "description": "Prostitution", "group": "A", "against": "SOCIETY"}, {"code": "40B", "description": "Assisting or Promoting Prostitution", "group": "A", "against": "SOCIETY"}, {"code": "40C", "description": "Purchasing Prostitution", "group": "A", "against": "SOCIETY"}, {"code": "510", "description": "Bribery", "group": "A", "against": "PROPERTY"}, {"code": "520", "description": "Weapon Law Violations", "group": "A", "against": "SOCIETY"}, {"code": "64A", "description": "Human Trafficking, Commercial Sex Acts", "group": "A", "against": "PERSON"}, {"code": "64B", "description": "Human Trafficking, Involuntary Servitude", "group": "A", "against": "PERSON"}, {"code": "720", "description": "Animal Cruelty", "group": "A", "against": "SOCIETY"}, {"code": "90B", "description": "Curfew/Loitering/Vagrancy Violations", "group": "B", "against": "SOCIETY"}, {"code": "90C", "description": "Disorderly Conduct", "group": "B", "against": "SOCIETY"}, {"code": "90D", "description": "Driving Under the Influence", "group": "B", "against": "SOCIETY"}, {"code": "90F", "description": "Family Offenses, Nonviolent", "group": "B", "against": "SOCIETY"}, {"code": "90G", "description": "Liquor Law Violations", "group": "B", "against": "SOCIETY"}, {"code": "90J", "description": "Trespass of Real Property", "group": "B", "against": "SOCIETY"}, {"code": "90Z", "description": "All Other Offenses", "group": "B", "against": "SOCIETY"}], "nibrs_locations": {"01": "Air/Bus/Train Terminal", "02": "Bank/Savings and Loan", "03": "Bar/Nightclub", "04": "Church/Synagogue/Temple/Mosque", "05": "Commercial/Office Building", "06": "Construction Site", "07": "Convenience Store", "08": "Department/Discount Store", "09": "Drug Store/Doctor's Office/Hospital", "10": "Field/Woods", "11": "Government/Public Building", "12": "Grocery/Supermarket", "13": "Highway/Road/Alley/Street/Sidewalk", "14": "Hotel/Motel/Etc.", "15": "Jail/Prison/Corrections Facility", "16": "Lake/Waterway/Beach", "17": "Liquor Store", "18": "Parking/Drop Lot/Garage", "19": "Rental Storage Facility", "20": "Residence/Home", "21": "Restaurant", "23": "Service/Gas Station", "24": "Specialty Store", "25": "Other/Unknown", "37": "Abandoned/Condemned Structure", "38": "Amusement Park", "39": "Arena/Stadium/Fairgrounds/Coliseum", "40": "ATM Separate from Bank", "41": "Auto Dealership New/Used", "42": "Camp/Campground", "44": "Daycare Facility", "45": "Dock/Wharf/Freight/Modal Terminal", "46": "Farm Facility", "47": "Gambling Facility/Casino/Race Track", "48": "Industrial Site", "49": "Military Installation", "50": "Park/Playground", "51": "Rest Area", "52": "School-College/University", "53": "School-Elementary/Secondary", "54": "Shelter-Mission/Homeless", "55": "Shopping Mall", "56": "Tribal Lands", "57": "Community Center", "58": "Cyberspace"}, "nibrs_weapons": {"11": "Firearm (type not stated)", "12": "Handgun", "13": "Rifle", "14": "Shotgun", "15": "Other Firearm", "20": "Knife/Cutting Instrument", "30": "Blunt Object", "35": "Motor Vehicle/Vessel", "40": "Personal Weapons (hands, feet, teeth)", "50": "Poison", "60": "Explosives", "65": "Fire/Incendiary Device", "70": "Drugs/Narcotics/Sleeping Pills", "85": "Asphyxiation", "90": "Other", "95": "Unknown", "99": "None"}, "nibrs_victim_types": {"I": "Individual", "L": "Law Enforcement Officer", "B": "Business", "F": "Financial Institution", "G": "Government", "R": "Religious Organization", "S": "Society/Public", "O": "Other", "U": "Unknown"}, "nibrs_injuries": {"N": "None", "M": "Apparent Minor Injury", "B": "Apparent Broken Bones", "I": "Possible Internal Injury", "L": "Severe Laceration", "O": "Other Major Injury", "T": "Loss of Teeth", "U": "Unconsciousness"}, "nibrs_relationships": {"SE": "Spouse", "CS": "Common-Law Spouse", "PA": "Parent", "SB": "Sibling", "CH": "Child", "GP": "Grandparent", "GC": "Grandchild", "IL": "In-law", "SP": "Stepparent", "SC": "Stepchild", "SS": "Stepsibling", "OF": "Other Family Member", "AQ": "Acquaintance", "FR": "Friend", "NE": "Neighbor", "BE": "Babysittee", "BG": "Boyfriend/Girlfriend", "CF": "Child of Boyfriend/Girlfriend", "XS": "Ex-Spouse", "EE": "Employee", "ER": "Employer", "OK": "Otherwise Known", "RU": "Relationship Unknown", "ST": "Stranger", "VO": "Victim Was Offender"}, "nibrs_loss_types": {"1": "None", "2": "Burned", "3": "Counterfeited/Forged", "4": "Destroyed/Damaged/Vandalized", "5": "Recovered", "6": "Seized", "7": "Stolen/Etc.", "8": "Unknown"}, "nibrs_property_categories": {"01": "Aircraft", "02": "Alcohol", "03": "Automobiles", "04": "Bicycles", "05": "Buses", "06": "Clothes/Furs", "07": "Computer Hardware/Software", "08": "Consumable Goods", "09": "Credit/Debit Cards", "10": "Drugs/Narcotics", "11": "Drug/Narcotic Equipment", "12": "Farm Equipment", "13": "Firearms", "14": "Gambling Equipment", "15": "Heavy Construction/Industrial Equipment", "16": "Household Goods", "17": "Jewelry/Precious Metals", "18": "Livestock", "19": "Merchandise", "20": "Money", "21": "Negotiable Instruments", "22": "Nonnegotiable Instruments", "23": "Office-type Equipment", "24": "Other Motor Vehicles", "25": "Purses/Handbags/Wallets", "26": "Radios/TVs/VCRs", "27": "Recordings - Audio/Visual", "28": "Recreational Vehicles", "29": "Structures - Single Occupancy Dwellings", "30": "Structures - Other Dwellings", "31": "Structures - Other Commercial/Business", "32": "Structures - Industrial/Manufacturing", "33": "Structures - Public/Community", "34": "Structures - Storage", "35": "Structures - Other", "36": "Tools", "37": "Trucks", "38": "Vehicle Parts/Accessories", "39": "Watercraft", "41": "Aircraft Parts/Accessories", "42": "Artistic Supplies/Accessories", "43": "Building Materials", "44": "Camping/Hunting/Fishing Equipment", "45": "Chemicals", "46": "Collections/Collectibles", "47": "Crops", "48": "Documents/Personal or Business", "49": "Explosives", "59": "Firearm Accessories", "64": "Fuel", "65": "Identity Documents", "66": "Identity - Intangible", "67": "Law Enforcement Equipment", "68": "Lawn/Yard/Garden Equipment", "69": "Logging Equipment", "70": "Medical/Medical Lab Equipment", "71": "Metals, Non-Precious", "72": "Musical Instruments", "73": "Pets", "74": "Photographic/Optical Equipment", "75": "Portable Electronic Communications", "76": "Recreational/Sports Equipment", "77": "Other", "78": "Trailers", "79": "Watercraft Equipment/Parts/Accessories", "80": "Weapons - Other", "88": "Pending Inventory"}, "nibrs_arrest_types": {"O": "On-View Arrest", "S": "Summoned/Cited", "T": "Taken Into Custody (warrant/previous incident)"}, "nibrs_armed_with": {"01": "Unarmed", "11": "Firearm (type not stated)", "12": "Handgun", "13": "Rifle", "14": "Shotgun", "15": "Other Firearm", "20": "Knife/Cutting Instrument", "30": "Blunt Object", "35": "Motor Vehicle/Vessel", "40": "Personal Weapons (hands, feet, teeth)", "60": "Explosives", "65": "Fire/Incendiary Device", "90": "Other"}, "nibrs_exceptional": {"A": "Death of Offender", "B": "Prosecution Declined", "C": "In Custody of Other Jurisdiction", "D": "Victim Refused to Cooperate", "E": "Juvenile/No Custody"}, "nibrs_races": {"W": "White", "B": "Black or African American", "I": "American Indian or Alaska Native", "A": "Asian", "P": "Native Hawaiian or Other Pacific Islander", "U": "Unknown"}, "report_types": ["INCIDENT", "OFFENSE", "TRAFFIC_CRASH", "MISSING_PERSON", "DEATH_INVESTIGATION", "FOUND_PROPERTY", "INFORMATION", "OTHER"], "report_roles": ["VICTIM", "SUSPECT", "OFFENDER", "ARRESTEE", "WITNESS", "COMPLAINANT", "REPORTING_PARTY", "MISSING", "DECEASED", "OTHER"], "report_vehicle_roles": ["INVOLVED", "SUSPECT", "VICTIM", "STOLEN", "RECOVERED", "TOWED", "OTHER"], "clearances": ["OPEN", "ARREST", "EXCEPTIONAL", "UNFOUNDED", "INACTIVE"], "property_classes": ["EVIDENCE", "FOUND", "SAFEKEEPING", "STOLEN_RECOVERED", "REPORTED_ONLY", "OTHER"], "custody_actions": ["COLLECTED", "TRANSFERRED", "MOVED", "CHECKED_OUT", "CHECKED_IN", "RELEASED", "DISPOSED"], "charge_levels": ["FELONY", "MISDEMEANOR", "CIVIL", "OTHER"], "custody_statuses": ["IN_CUSTODY", "RELEASED_CITATION", "RELEASED_CONDITIONS", "RELEASED_BAIL", "LODGED", "TRANSFERRED", "OTHER"]}, "rules": {"weapon_required": ["09A", "09B", "09C", "100", "11A", "11B", "11C", "11D", "120", "13A", "13B", "210", "520", "64A", "64B"], "injury_required": ["100", "11A", "11B", "11C", "11D", "120", "13A", "13B", "210", "64A", "64B"], "property_required": ["120", "200", "210", "220", "23A", "23B", "23C", "23D", "23E", "23F", "23G", "23H", "240", "250", "26A", "26B", "26C", "26D", "26E", "26F", "26G", "270", "280", "290", "35A", "510"]}};
 /* Browser-only stand-in for the CapitalCAD server, used by the public demo page.
    Fictional agency and data only. Everything lives in memory and resets on reload. */
 "use strict";
@@ -219,13 +229,14 @@ header.top, .officerbar, .view {
   const ago = (min) => iso(new Date(Date.now() - min * 60000));
   const yy = String(new Date().getFullYear()).slice(2);
 
-  const BASE = ["view", "call.create", "call.edit", "call.close", "narrative", "unit.status.any", "unit.crew", "entity.edit", "time.edit", "alert.send", "rms.view", "rms.edit"];
+  const BASE = ["view", "call.create", "call.edit", "call.close", "narrative", "unit.status.any", "unit.crew", "entity.edit", "time.edit", "alert.send", "rms.view", "rms.edit", "report.view"];
+  const REPORTING = ["report.view", "report.write", "arrest.write", "property.write"];
   const PERMS = {
-    admin: [...BASE, "call.reopen", "unit.manage", "export", "audit", "admin"],
-    supervisor: [...BASE, "call.reopen", "unit.manage", "export", "audit"],
+    admin: [...BASE, ...REPORTING, "call.reopen", "unit.manage", "export", "audit", "admin", "report.approve", "nibrs"],
+    supervisor: [...BASE, ...REPORTING, "call.reopen", "unit.manage", "export", "audit", "report.approve", "nibrs"],
     dispatcher: BASE,
-    officer: ["view", "call.create", "narrative", "unit.status.own", "entity.edit", "rms.view", "rms.edit"],
-    records: ["view", "export", "rms.view", "rms.edit"],
+    officer: ["view", "call.create", "narrative", "unit.status.own", "entity.edit", "rms.view", "rms.edit", ...REPORTING],
+    records: ["view", "export", "rms.view", "rms.edit", "nibrs", ...REPORTING],
   };
   const REF = {
     call_types: [
@@ -259,13 +270,14 @@ header.top, .officerbar, .view {
     place_flags: ["DOG", "WEAPONS", "VIOLENT_OCCUPANT", "OXYGEN_IN_USE", "HAZMAT", "KNOX_BOX", "ALARM_SYSTEM", "ACCESS_ISSUE", "VACANT", "NO_TRESPASS", "OTHER"],
     vehicle_flags: ["STOLEN", "WANTED", "OFFICER_SAFETY", "IMPOUNDED", "OTHER"],
     place_types: ["RESIDENCE", "BUSINESS", "SCHOOL", "GOVERNMENT", "MEDICAL", "PUBLIC_SPACE", "INTERSECTION", "OTHER"],
+    ...((window.CAD_DEMO_REF || {}).ref || {}),
     person_roles: ["COMPLAINANT", "CALLER", "VICTIM", "SUSPECT", "WITNESS", "ARRESTEE", "DRIVER", "PASSENGER", "OWNER", "SUBJECT", "MISSING", "PATIENT", "OTHER"],
     vehicle_roles: ["INVOLVED", "SUSPECT", "VICTIM", "TOWED", "STOLEN", "RECOVERED", "ABANDONED", "OTHER"],
     roles: ["admin", "supervisor", "dispatcher", "officer", "records"],
   };
 
   // ------------------------------------------------------------------ state
-  const db = { seq: 1, users: [], units: [], calls: [], narrative: [], callUnits: [], persons: [], vehicles: [], usl: [], audit: [], alerts: [], rms: { persons: [], places: [], vehicles: [] }, counters: { call: 0, case: 0 }, ids: {} };
+  const db = { seq: 1, users: [], units: [], calls: [], narrative: [], callUnits: [], persons: [], vehicles: [], usl: [], audit: [], alerts: [], rms: { persons: [], places: [], vehicles: [] }, rpt: { reports: [], offenses: [], persons: [], vehicles: [], supps: [], arrests: [], charges: [], property: [], custody: [] }, counters: { call: 0, case: 0, arrest: 0, property: 0 }, ids: {} };
   const nextId = (t) => (db.ids[t] = (db.ids[t] || 0) + 1);
   let session = null;
 
@@ -570,6 +582,8 @@ header.top, .officerbar, .view {
       }),
       place: c.rms_place_id ? (() => { const r = rget("places", c.rms_place_id); return { ...rsum("places", r), contact: [r.contact_name, r.contact_phone].filter(Boolean).join(" "), notes: r.notes }; })() : null,
       cautions: callCautions(c),
+      reports: db.rpt.reports.filter((r) => r.call_id === id).map(({ id: rid, report_number, title, status }) => ({ id: rid, report_number, title, status })),
+      arrests: db.rpt.arrests.filter((a) => a.call_id === id).map((a) => { const p = rget("persons", a.rms_person_id); return { id: a.id, arrest_number: a.arrest_number, last_name: p.last_name, first_name: p.first_name }; }),
       alerts: db.alerts.filter((a) => a.call_id === id),
       prior_at_address: c.location_address ? db.calls.filter((x) => x.id !== id && (x.location_address || "").toLowerCase() === c.location_address.toLowerCase())
         .map(({ id: pid, call_number, received_at, call_type, disposition }) => ({ id: pid, call_number, received_at, call_type, disposition })) : [],
@@ -756,7 +770,11 @@ header.top, .officerbar, .view {
       audit("RMS_VIEW", "rms_" + kind, id);
       return { record: { ...r }, ref: `${PFX[kind]}-${id}`, description: rdesc(kind, r), history,
         vehicles: kind === "persons" ? db.rms.vehicles.filter((v) => v.owner_person_id === id).map((v) => rsum("vehicles", v)) : undefined,
-        owner: kind === "vehicles" && r.owner_person_id ? rsum("persons", rget("persons", r.owner_person_id)) : undefined };
+        owner: kind === "vehicles" && r.owner_person_id ? rsum("persons", rget("persons", r.owner_person_id)) : undefined,
+        reports: kind === "persons" ? db.rpt.persons.filter((x) => x.rms_person_id === id).map((x) => { const rp = db.rpt.reports.find((y) => y.id === x.report_id); return { id: rp.id, report_number: rp.report_number, title: rp.title, status: rp.status, role: x.role }; })
+          : kind === "places" ? db.rpt.reports.filter((rp) => rp.rms_place_id === id).map((rp) => ({ id: rp.id, report_number: rp.report_number, title: rp.title, status: rp.status })) : [],
+        arrests: kind === "persons" ? db.rpt.arrests.filter((a) => a.rms_person_id === id).map((a) => ({ id: a.id, arrest_number: a.arrest_number, arrested_at: a.arrested_at, charges: db.rpt.charges.filter((c) => c.arrest_id === a.id).map((c) => c.description).join("; ") })) : [],
+        property: kind === "persons" ? db.rpt.property.filter((p) => p.owner_person_id === id) : [] };
     });
     R("PUT", `/api/rms/${kind}/(\\d+)`, (b, q, id) => {
       need("rms.edit");
@@ -794,6 +812,274 @@ header.top, .officerbar, .view {
     }
     touch(c); bump(); return { ok: true };
   });
+  // ------------------------------------------------------------------ reports, arrests, property
+  const RULES = (window.CAD_DEMO_REF || {}).rules || { weapon_required: [], injury_required: [], property_required: [] };
+  const OFF = Object.fromEntries((REF.nibrs_offenses || []).map((o) => [o.code, o]));
+  const T = db.rpt;
+  const fmtArrest = (n) => `${yy}DPD-A${String(n).padStart(4, "0")}`;
+  const fmtItem = (n) => `${yy}DPD-E${String(n).padStart(4, "0")}`;
+  const getRep = (id) => { const r = T.reports.find((x) => x.id === id); if (!r) throw new E(404, "Report not found."); return r; };
+  const userName = (uid) => { const u = db.users.find((x) => x.id === uid); return u ? u.full_name + (u.badge ? ` #${u.badge}` : "") : null; };
+  const ageOn = (dob, when) => { if (!dob) return null; const b = new Date(dob), w = new Date(when || Date.now()); let a = w.getFullYear() - b.getFullYear(); if (w.getMonth() < b.getMonth() || (w.getMonth() === b.getMonth() && w.getDate() < b.getDate())) a--; return a; };
+  const editable = (r) => ["DRAFT", "RETURNED"].includes(r.status) && can("report.write") && (r.author_id === session.id || can("report.approve") || session.role === "records");
+  const mustEdit = (r) => { need("report.write"); if (!["DRAFT", "RETURNED"].includes(r.status)) throw new E(409, "This report has been submitted and is locked. Add a supplement, or ask a supervisor to return it for changes."); if (!editable(r)) throw new E(403, "Only the report's author, records staff or a supervisor can change it."); };
+  const vstr = (b, k) => (b[k] === undefined || b[k] === null || String(b[k]).trim() === "" ? null : String(b[k]).trim());
+  function validate(r) {
+    const offs = T.offenses.filter((o) => o.report_id === r.id && (OFF[o.offense_code] || {}).group === "A");
+    const ppl = T.persons.filter((x) => x.report_id === r.id);
+    const prop = T.property.filter((p) => p.report_id === r.id);
+    const out = [];
+    if (r.clearance === "EXCEPTIONAL" && !r.exceptional_code) out.push("Exceptional clearance needs a reason.");
+    if (!offs.length) return out;
+    if (!r.occurred_from) out.push("Enter when the incident occurred (occurred from).");
+    for (const o of offs) {
+      const name = `${o.offense_code} ${OFF[o.offense_code].description}`;
+      if (!o.location_type) out.push(`${name}: choose a location type.`);
+      if (RULES.weapon_required.includes(o.offense_code) && !o.weapons) out.push(`${name}: enter the weapon/force used (use 99 None or 95 Unknown if that applies).`);
+      if (RULES.property_required.includes(o.offense_code) && !prop.length) out.push(`${name}: add the property involved (stolen, damaged, seized, etc.).`);
+    }
+    const victims = ppl.filter((x) => x.role === "VICTIM"), offenders = ppl.filter((x) => ["SUSPECT", "OFFENDER", "ARRESTEE"].includes(x.role));
+    if (!victims.length) out.push("Add at least one victim (for crimes against society, add a Society/Public victim).");
+    if (!offenders.length && !r.offender_unknown) out.push("Add at least one suspect/offender, or tick 'offender unknown'.");
+    const againstPerson = offs.some((o) => OFF[o.offense_code].against === "PERSON");
+    const injuryNeeded = offs.some((o) => RULES.injury_required.includes(o.offense_code));
+    for (const v of victims) {
+      const lbl = v.victim_name || `victim #${v.id}`;
+      if (!v.victim_type) { out.push(`${lbl}: choose a victim type.`); continue; }
+      if (["I", "L"].includes(v.victim_type)) {
+        if (!v.rms_person_id) out.push(`${lbl}: an individual victim must be linked to a person record.`);
+        if (injuryNeeded && !v.injury) out.push(`${lbl}: enter the injury (N = None if none).`);
+        if (againstPerson && !v.relationship) out.push(`${lbl}: enter the victim's relationship to the offender (RU if unknown).`);
+      }
+    }
+    for (const p of prop) {
+      if (!p.loss_type) out.push(`Property ${p.item_number}: choose a loss type (stolen, damaged, recovered, seized...).`);
+      if (!p.category) out.push(`Property ${p.item_number}: choose a property category.`);
+    }
+    return out;
+  }
+  const personFrom = (b) => {
+    if (b.rms_person_id) return rget("persons", Number(b.rms_person_id)).id;
+    if (b.person) return rnew("persons", b.person).id;
+    return null;
+  };
+  function newReport(b, user) {
+    const call = b.call_id ? getCall(Number(b.call_id)) : null;
+    let number = call && call.case_number && !T.reports.some((x) => x.report_number === call.case_number) ? call.case_number : null;
+    if (!number) { number = fmtCase(++db.counters.case); if (call && !call.case_number) { call.case_number = number; narr(call.id, `Case number assigned: ${number}`, "SYSTEM"); } }
+    const r = { id: nextId("rpt"), report_number: number, call_id: call ? call.id : null, report_type: b.report_type || "INCIDENT",
+      title: b.title || (call ? (REF.call_types.find((x) => x.code === call.call_type) || {}).description : null), status: "DRAFT",
+      occurred_from: call ? call.received_at : null, occurred_to: null, reported_at: call ? call.received_at : iso(),
+      location_address: call ? call.location_address : null, location_city: call ? call.location_city : null, rms_place_id: call ? call.rms_place_id : null,
+      narrative: null, offender_unknown: 0, clearance: "OPEN", exceptional_code: null, cleared_at: null, author_id: user.id,
+      submitted_at: null, approved_by: null, approved_at: null, return_reason: null, created_at: iso(), updated_at: iso(), version: 1 };
+    T.reports.push(r);
+    let unlinked = 0;
+    if (call) {
+      const MAP = { VICTIM: "VICTIM", SUSPECT: "SUSPECT", ARRESTEE: "ARRESTEE", WITNESS: "WITNESS", COMPLAINANT: "COMPLAINANT", CALLER: "REPORTING_PARTY" };
+      for (const p of db.persons.filter((x) => x.call_id === call.id && !x.deleted)) {
+        if (!p.rms_person_id) { unlinked++; continue; }
+        const role = MAP[p.role] || "OTHER";
+        T.persons.push({ id: nextId("rptp"), report_id: r.id, rms_person_id: p.rms_person_id, role, victim_type: role === "VICTIM" ? "I" : null, injury: null, relationship: null, victim_name: null });
+      }
+      narr(call.id, `Report ${number} started by ${user.username}`, "SYSTEM");
+    }
+    return [r, unlinked];
+  }
+  const bumpRep = (r) => { r.updated_at = iso(); r.version++; bump(); };
+  R("GET", "/api/reports", (b, q) => {
+    need("report.view");
+    const order = { SUBMITTED: 0, RETURNED: 1, DRAFT: 2, APPROVED: 3 };
+    const s_ = (q.q || "").toLowerCase();
+    return { results: T.reports.filter((r) => (!q.status || r.status === q.status) && (q.mine !== "1" || r.author_id === session.id)
+      && (!s_ || [r.report_number, r.title, r.location_address, r.narrative].some((x) => (x || "").toLowerCase().includes(s_))))
+      .sort((a, b2) => order[a.status] - order[b2.status] || (a.updated_at < b2.updated_at ? 1 : -1))
+      .map((r) => ({ ...r, author: userName(r.author_id), offenses: T.offenses.filter((o) => o.report_id === r.id).map((o) => o.offense_code).join(", ") || null })) };
+  });
+  R("POST", "/api/reports", (b) => { need("report.write"); const [r, n] = newReport(b, session); audit("REPORT_CREATE", "rpt_reports", r.id); bump(); return { id: r.id, report_number: r.report_number, people_not_linked: n }; });
+  R("GET", "/api/reports/(\\d+)", (b, q, id) => {
+    need("report.view");
+    const r = getRep(id);
+    const ed = editable(r);
+    return {
+      report: { ...r }, author: userName(r.author_id), approver: userName(r.approved_by),
+      call: r.call_id ? (({ id: cid, call_number, call_type }) => ({ id: cid, call_number, call_type }))(getCall(r.call_id)) : null,
+      place: r.rms_place_id ? rsum("places", rget("places", r.rms_place_id)) : null,
+      offenses: T.offenses.filter((o) => o.report_id === id).map((o) => ({ ...o, description: (OFF[o.offense_code] || {}).description, group: (OFF[o.offense_code] || {}).group })),
+      persons: T.persons.filter((x) => x.report_id === id).map((x) => {
+        if (!x.rms_person_id) return { ...x };
+        const p = rget("persons", x.rms_person_id);
+        return { ...x, record: { ...rsum("persons", p), age: ageOn(p.dob, r.occurred_from || r.created_at), sex: p.sex, race: p.race } };
+      }),
+      vehicles: T.vehicles.filter((x) => x.report_id === id).map((x) => ({ ...x, record: rsum("vehicles", rget("vehicles", x.rms_vehicle_id)) })),
+      supplements: T.supps.filter((x) => x.report_id === id),
+      arrests: T.arrests.filter((a) => a.report_id === id).map((a) => { const p = rget("persons", a.rms_person_id); return { id: a.id, arrest_number: a.arrest_number, arrested_at: a.arrested_at, last_name: p.last_name, first_name: p.first_name }; }),
+      property: T.property.filter((p) => p.report_id === id),
+      problems: validate(r),
+      can: { edit: ed, submit: ed, approve: can("report.approve") && r.status === "SUBMITTED" && r.author_id !== session.id,
+        return: can("report.approve") && ["SUBMITTED", "APPROVED"].includes(r.status), supplement: can("report.write"),
+        clearance: ed || can("report.approve") || session.role === "records" },
+    };
+  });
+  R("PUT", "/api/reports/(\\d+)", (b, q, id) => {
+    const r = getRep(id);
+    const onlyClear = Object.keys(b).every((k) => ["clearance", "exceptional_code", "cleared_at", "version"].includes(k));
+    if (onlyClear && ["SUBMITTED", "APPROVED"].includes(r.status)) { if (!(can("report.approve") || session.role === "records")) throw new E(403, "Not permitted."); }
+    else mustEdit(r);
+    if (b.version != null && Number(b.version) !== r.version) throw new E(409, "This report was changed by someone else. Reload and try again.");
+    for (const k of ["title", "report_type", "location_address", "location_city", "narrative", "clearance", "exceptional_code", "occurred_from", "occurred_to", "reported_at", "cleared_at"]) if (k in b) r[k] = vstr(b, k);
+    if ("offender_unknown" in b) r.offender_unknown = b.offender_unknown ? 1 : 0;
+    bumpRep(r); audit("REPORT_UPDATE", "rpt_reports", id); return { ok: true, version: r.version };
+  });
+  R("POST", "/api/reports/(\\d+)/offenses", (b, q, id) => {
+    const r = getRep(id); mustEdit(r);
+    if (!OFF[b.offense_code]) throw new E(400, "Choose a NIBRS offense.");
+    T.offenses.push({ id: nextId("rpto"), report_id: id, offense_code: b.offense_code, statute: vstr(b, "statute"), attempted: b.attempted || "C",
+      location_type: vstr(b, "location_type"), weapons: (b.weapons || []).filter(Boolean).slice(0, 3).join(",") || null, notes: vstr(b, "notes") });
+    bumpRep(r); return { ok: true };
+  });
+  const offenseChange = (b, q, id, method) => {
+    const o = T.offenses.find((x) => x.id === id); if (!o) throw new E(404, "Not found.");
+    const r = getRep(o.report_id); mustEdit(r);
+    if (method === "DELETE") T.offenses.splice(T.offenses.indexOf(o), 1);
+    else { if ("location_type" in b) o.location_type = vstr(b, "location_type"); if ("weapons" in b) o.weapons = (b.weapons || []).filter(Boolean).join(",") || null; if ("statute" in b) o.statute = vstr(b, "statute"); }
+    bumpRep(r); return { ok: true };
+  };
+  R("PUT", "/api/report-offenses/(\\d+)", (b, q, id) => offenseChange(b, q, id, "PUT"));
+  R("DELETE", "/api/report-offenses/(\\d+)", (b, q, id) => offenseChange(b, q, id, "DELETE"));
+  R("POST", "/api/reports/(\\d+)/persons", (b, q, id) => {
+    const r = getRep(id); mustEdit(r);
+    const pid = personFrom(b);
+    if (!pid && !vstr(b, "victim_name")) throw new E(400, "Choose or create a person record (or enter a business/society victim name).");
+    T.persons.push({ id: nextId("rptp"), report_id: id, rms_person_id: pid, role: b.role, victim_name: vstr(b, "victim_name"),
+      victim_type: b.victim_type || (b.role === "VICTIM" ? (pid ? "I" : "S") : null), injury: null, relationship: null });
+    bumpRep(r); return { ok: true };
+  });
+  const rpChange = (b, q, id, method) => {
+    const x = T.persons.find((y) => y.id === id); if (!x) throw new E(404, "Not found.");
+    const r = getRep(x.report_id); mustEdit(r);
+    if (method === "DELETE") T.persons.splice(T.persons.indexOf(x), 1);
+    else for (const k of ["victim_type", "injury", "relationship", "role"]) if (k in b) x[k] = vstr(b, k);
+    bumpRep(r); return { ok: true };
+  };
+  R("PUT", "/api/report-persons/(\\d+)", (b, q, id) => rpChange(b, q, id, "PUT"));
+  R("DELETE", "/api/report-persons/(\\d+)", (b, q, id) => rpChange(b, q, id, "DELETE"));
+  R("POST", "/api/reports/(\\d+)/vehicles", (b, q, id) => {
+    const r = getRep(id); mustEdit(r);
+    const vid = b.rms_vehicle_id ? rget("vehicles", Number(b.rms_vehicle_id)).id : rnew("vehicles", b.vehicle || {}).id;
+    T.vehicles.push({ id: nextId("rptv"), report_id: id, rms_vehicle_id: vid, role: b.role || "INVOLVED" }); bumpRep(r); return { ok: true };
+  });
+  R("DELETE", "/api/report-vehicles/(\\d+)", (b, q, id) => { const x = T.vehicles.find((y) => y.id === id); if (!x) throw new E(404, "Not found."); const r = getRep(x.report_id); mustEdit(r); T.vehicles.splice(T.vehicles.indexOf(x), 1); bumpRep(r); return { ok: true }; });
+  R("POST", "/api/reports/(\\d+)/supplements", (b, q, id) => { need("report.write"); const r = getRep(id); if (!vstr(b, "text")) throw new E(400, "'text' is required."); T.supps.push({ id: nextId("sup"), report_id: id, at: iso(), username: session.username, text: b.text }); bumpRep(r); return { ok: true }; });
+  R("POST", "/api/reports/(\\d+)/submit", (b, q, id) => {
+    const r = getRep(id); mustEdit(r);
+    if (!(r.narrative || "").trim()) { const e = new E(400, "Write the narrative before submitting."); e.extra = { problems: ["The narrative is empty."] }; throw e; }
+    const p = validate(r); if (p.length) { const e = new E(400, `Fix ${p.length} item(s) before submitting.`); e.extra = { problems: p }; throw e; }
+    r.status = "SUBMITTED"; r.submitted_at = iso(); r.return_reason = null; bumpRep(r); audit("REPORT_SUBMIT", "rpt_reports", id); return { ok: true };
+  });
+  R("POST", "/api/reports/(\\d+)/approve", (b, q, id) => {
+    need("report.approve"); const r = getRep(id);
+    if (r.status !== "SUBMITTED") throw new E(409, "Only submitted reports can be approved.");
+    if (r.author_id === session.id) throw new E(403, "You can't approve your own report. Another supervisor must approve it.");
+    r.status = "APPROVED"; r.approved_by = session.id; r.approved_at = iso(); bumpRep(r); audit("REPORT_APPROVE", "rpt_reports", id); return { ok: true };
+  });
+  R("POST", "/api/reports/(\\d+)/return", (b, q, id) => {
+    need("report.approve"); const r = getRep(id);
+    if (!vstr(b, "reason")) throw new E(400, "'reason' is required.");
+    r.status = "RETURNED"; r.return_reason = b.reason; r.approved_by = null; r.approved_at = null; bumpRep(r); return { ok: true };
+  });
+  // arrests
+  function newArrest(b, user) {
+    const pid = personFrom(b); if (!pid) throw new E(400, "Choose or create the arrestee's person record.");
+    const person = rget("persons", pid);
+    const at = b.arrested_at || iso();
+    if (ageOn(person.dob, at) !== null && ageOn(person.dob, at) < 18 && !b.juvenile_disposition) throw new E(400, "The arrestee is a juvenile: choose a juvenile disposition.");
+    const a = { id: nextId("arr"), arrest_number: fmtArrest(++db.counters.arrest), report_id: b.report_id ? Number(b.report_id) : null, call_id: b.call_id ? Number(b.call_id) : null,
+      rms_person_id: pid, arrested_at: at, version: 1 };
+    for (const k of ["location", "arrest_type", "armed_with", "arresting_officer", "custody_status", "release_type", "bail", "court", "court_date", "citation_number", "juvenile_disposition", "notes"]) a[k] = vstr(b, k);
+    a.arrest_type = a.arrest_type || "O"; a.armed_with = a.armed_with || "01"; a.arresting_officer = a.arresting_officer || userName(user.id);
+    T.arrests.push(a);
+    for (const ch of b.charges || []) T.charges.push({ id: nextId("chg"), arrest_id: a.id, description: ch.description, statute: vstr(ch, "statute"), offense_code: vstr(ch, "offense_code"), level: ch.level || "MISDEMEANOR", counts: 1 });
+    if (a.report_id) { const r = getRep(a.report_id); if (["DRAFT", "RETURNED"].includes(r.status) && !T.persons.some((x) => x.report_id === r.id && x.rms_person_id === pid && x.role === "ARRESTEE")) T.persons.push({ id: nextId("rptp"), report_id: r.id, rms_person_id: pid, role: "ARRESTEE" }); }
+    if (a.call_id) narr(a.call_id, `Arrest ${a.arrest_number}: ${rdesc("persons", person)}`, "SYSTEM");
+    return a;
+  }
+  R("GET", "/api/arrests", (b, q) => {
+    need("report.view"); const s_ = (q.q || "").toLowerCase();
+    return { results: T.arrests.map((a) => { const p = rget("persons", a.rms_person_id); return { ...a, last_name: p.last_name, first_name: p.first_name, dob: p.dob, flags: p.flags, charges: T.charges.filter((c) => c.arrest_id === a.id).map((c) => c.description).join("; ") }; })
+      .filter((a) => !s_ || [a.arrest_number, a.last_name, a.first_name, a.citation_number].some((x) => (x || "").toLowerCase().includes(s_))).reverse() };
+  });
+  R("POST", "/api/arrests", (b) => { need("arrest.write"); const a = newArrest(b, session); audit("ARREST_CREATE", "rpt_arrests", a.id); bump(); return { id: a.id, arrest_number: a.arrest_number }; });
+  R("GET", "/api/arrests/(\\d+)", (b, q, id) => {
+    need("report.view"); const a = T.arrests.find((x) => x.id === id); if (!a) throw new E(404, "Arrest not found.");
+    const p = rget("persons", a.rms_person_id);
+    return { arrest: { ...a }, person: { ...rsum("persons", p), age: ageOn(p.dob, a.arrested_at) }, charges: T.charges.filter((c) => c.arrest_id === id),
+      report: a.report_id ? (({ id: rid, report_number, title, status }) => ({ id: rid, report_number, title, status }))(getRep(a.report_id)) : null,
+      call: a.call_id ? (({ id: cid, call_number, call_type }) => ({ id: cid, call_number, call_type }))(getCall(a.call_id)) : null };
+  });
+  R("PUT", "/api/arrests/(\\d+)", (b, q, id) => { need("arrest.write"); const a = T.arrests.find((x) => x.id === id); for (const k of Object.keys(b)) if (k !== "version" && k in a) a[k] = vstr(b, k); a.version++; bump(); return { ok: true }; });
+  R("POST", "/api/arrests/(\\d+)/charges", (b, q, id) => { need("arrest.write"); if (!vstr(b, "description")) throw new E(400, "'description' is required."); T.charges.push({ id: nextId("chg"), arrest_id: id, description: b.description, statute: vstr(b, "statute"), offense_code: vstr(b, "offense_code"), level: b.level || "MISDEMEANOR", counts: 1 }); bump(); return { ok: true }; });
+  R("DELETE", "/api/arrest-charges/(\\d+)", (b, q, id) => { need("arrest.write"); const ch = T.charges.find((x) => x.id === id); if (ch) T.charges.splice(T.charges.indexOf(ch), 1); bump(); return { ok: true }; });
+  // property & evidence
+  function newItem(b, user) {
+    if (!vstr(b, "description")) throw new E(400, "'description' is required.");
+    const p = { id: nextId("prop"), item_number: fmtItem(++db.counters.property), version: 1 };
+    for (const k of ["description", "property_class", "loss_type", "category", "make", "model", "serial", "storage_location", "notes", "recovered_at"]) p[k] = vstr(b, k);
+    p.property_class = p.property_class || "EVIDENCE"; p.quantity = Number(b.quantity) || 1; p.value = b.value === "" || b.value == null ? null : Number(b.value);
+    p.report_id = b.report_id ? Number(b.report_id) : null; p.owner_person_id = b.owner_person_id || null;
+    const inCustody = b.in_custody !== undefined ? !!b.in_custody : p.property_class !== "REPORTED_ONLY";
+    p.status = inCustody ? "IN_CUSTODY" : "NOT_IN_CUSTODY";
+    T.property.push(p);
+    if (inCustody) T.custody.push({ id: nextId("cus"), property_id: p.id, at: iso(), action: "COLLECTED", from_party: vstr(b, "collected_from"), to_party: user.full_name, location: p.storage_location, username: user.username, note: "Item logged" });
+    return p;
+  }
+  R("GET", "/api/property", (b, q) => {
+    need("report.view"); const s_ = (q.q || "").toLowerCase();
+    return { results: T.property.filter((p) => (!q.status || p.status === q.status) && (!s_ || [p.item_number, p.description, p.serial, p.make, p.model, p.storage_location].some((x) => (x || "").toLowerCase().includes(s_))))
+      .map((p) => ({ ...p, report_number: p.report_id ? getRep(p.report_id).report_number : null })).reverse() };
+  });
+  R("POST", "/api/property", (b) => { need("property.write"); const p = newItem(b, session); audit("PROPERTY_CREATE", "rpt_property", p.id); bump(); return { id: p.id, item_number: p.item_number }; });
+  R("GET", "/api/property/(\\d+)", (b, q, id) => {
+    need("report.view"); const p = T.property.find((x) => x.id === id); if (!p) throw new E(404, "Property item not found.");
+    return { item: { ...p }, custody: T.custody.filter((x) => x.property_id === id), owner: p.owner_person_id ? rsum("persons", rget("persons", p.owner_person_id)) : null,
+      report: p.report_id ? (({ id: rid, report_number, title, status }) => ({ id: rid, report_number, title, status }))(getRep(p.report_id)) : null };
+  });
+  R("PUT", "/api/property/(\\d+)", (b, q, id) => { need("property.write"); const p = T.property.find((x) => x.id === id); for (const k of Object.keys(b)) if (!["version", "storage_location", "status"].includes(k) && k in p) p[k] = k === "value" || k === "quantity" ? (b[k] === "" ? null : Number(b[k])) : vstr(b, k); p.version++; bump(); return { ok: true }; });
+  R("POST", "/api/property/(\\d+)/custody", (b, q, id) => {
+    need("property.write"); const p = T.property.find((x) => x.id === id);
+    if (["RELEASED", "DISPOSED"].includes(p.status)) throw new E(409, `This item was ${p.status.toLowerCase()}; no further custody changes are possible.`);
+    if (["TRANSFERRED", "CHECKED_OUT", "RELEASED"].includes(b.action) && !vstr(b, "to_party")) throw new E(400, "Enter who the item is going to.");
+    if (["MOVED", "CHECKED_IN"].includes(b.action) && !vstr(b, "location")) throw new E(400, "Enter the storage location.");
+    if (b.action === "DISPOSED" && !vstr(b, "note")) throw new E(400, "Enter how the item was disposed of, and the authority for it.");
+    const last = T.custody.filter((x) => x.property_id === id).pop();
+    T.custody.push({ id: nextId("cus"), property_id: id, at: iso(), action: b.action, from_party: last ? last.to_party : null, to_party: vstr(b, "to_party") || (last ? last.to_party : null),
+      location: vstr(b, "location") || (last ? last.location : p.storage_location), username: session.username, note: vstr(b, "note") });
+    p.status = { CHECKED_OUT: "CHECKED_OUT", RELEASED: "RELEASED", DISPOSED: "DISPOSED" }[b.action] || "IN_CUSTODY";
+    if (vstr(b, "location")) p.storage_location = b.location;
+    bump(); return { ok: true };
+  });
+  // sample reports, arrest and evidence
+  (function seedReports() {
+    const officer = db.users.find((u) => u.username === "officer"), sgt = db.users.find((u) => u.username === "sergeant");
+    const dist = db.calls.find((c) => c.call_type === "DISTURB");
+    const [r1] = newReport({ call_id: dist.id }, officer);
+    Object.assign(r1, { narrative: "Responded to a loud music complaint at 40 Elm St. Spoke with the upstairs tenant, who turned the music down. No further action.",
+      report_type: "INCIDENT", status: "APPROVED", submitted_at: ago(70), approved_by: sgt.id, approved_at: ago(60), clearance: "OPEN" });
+    T.offenses.push({ id: nextId("rpto"), report_id: r1.id, offense_code: "90C", statute: "13 V.S.A. § 1026", attempted: "C", location_type: "20", weapons: null });
+    const [r2] = newReport({ report_type: "OFFENSE", title: "Bicycle theft" }, officer);
+    Object.assign(r2, { occurred_from: ago(60 * 20), location_address: "40 Elm Street", location_city: "Demo Town", offender_unknown: 1,
+      narrative: "Jordan Pike reports his blue Trek bicycle was taken from the front porch overnight. Lock was cut; no suspects or witnesses.",
+      status: "SUBMITTED", submitted_at: ago(30) });
+    T.offenses.push({ id: nextId("rpto"), report_id: r2.id, offense_code: "23H", statute: "13 V.S.A. § 2501", attempted: "C", location_type: "20", weapons: null });
+    T.persons.push({ id: nextId("rptp"), report_id: r2.id, rms_person_id: db.rms.persons.find((p) => p.last_name === "Pike").id, role: "VICTIM", victim_type: "I" });
+    newItem({ report_id: r2.id, property_class: "REPORTED_ONLY", description: "Blue Trek FX 2 bicycle", make: "Trek", model: "FX 2", serial: "WTU123X", loss_type: "7", category: "04", value: 650 }, officer);
+    const ev = newItem({ report_id: r2.id, property_class: "EVIDENCE", description: "Cut cable lock left at scene", loss_type: "6", category: "77", storage_location: "Evidence locker 1", collected_from: "Front porch, 40 Elm St" }, officer);
+    T.custody.push({ id: nextId("cus"), property_id: ev.id, at: ago(25), action: "CHECKED_OUT", from_party: officer.full_name, to_party: "Detective Bureau", location: "Evidence locker 1", username: "officer", note: "Fingerprint processing" });
+    ev.status = "CHECKED_OUT";
+    newArrest({ rms_person_id: db.rms.persons.find((p) => p.last_name === "Example").id, arrested_at: ago(60 * 26), location: "40 Elm St", arrest_type: "O", custody_status: "LODGED",
+      court: "Superior Court, Criminal Division", charges: [{ description: "Violation of abuse prevention order", statute: "13 V.S.A. § 1030", offense_code: "90Z", level: "MISDEMEANOR" }] }, officer);
+    db.audit.length = 0;
+  })();
   R("GET", "/api/archive/status", () => ({ enabled: true, dir: "I:\\CAD\\Calls (simulated in demo)", last_ok: iso(), last_error: null,
     written_total: db.calls.length * 2, calls_total: db.calls.length, calls_not_yet_archived: 0 }));
   R("POST", "/api/archive/run", () => ({ ok: true }));
@@ -816,7 +1102,7 @@ header.top, .officerbar, .view {
       try {
         return json(200, fn(body, q, ...match.slice(1).map(Number), method) ?? { ok: true });
       } catch (e) {
-        if (e instanceof E) return json(e.status, { error: e.message });
+        if (e instanceof E) return json(e.status, { error: e.message, ...(e.extra || {}) });
         console.error(e);
         return json(500, { error: "Demo error: " + e.message });
       }
@@ -964,7 +1250,7 @@ async function api(method, path, body, opts = {}) {
     renderLogin("Your session ended (signed out or inactive). Please sign in again.");
     throw new Error("Not signed in");
   }
-  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+  if (!res.ok) { const err = new Error(data.error || `Error ${res.status}`); err.data = data; throw err; }
   return data;
 }
 function setConn(ok) {
@@ -1171,7 +1457,10 @@ setInterval(() => {
     el.textContent = elapsed(el.dataset.elapsed);
   });
 }, 1000);
-function setView(v) { S.view = v; renderShell(); if (S.detail) renderDrawer(); }
+function setView(v) {
+  if (v !== S.view && S.callId) { S.callId = null; S.detail = null; const dr = $("#drawer"); if (dr) dr.remove(); }
+  S.view = v; renderShell(); if (S.detail) renderDrawer();
+}
 function renderView() {
   const main = $("#main");
   if (!main) return;
@@ -1307,9 +1596,9 @@ function crewModal(u) {
 }
 
 // ---------------------------------------------------------------- modal
-function openModal(content) {
+function openModal(content, wide = false) {
   closeModal();
-  const bg = h("div", { class: "modal-bg", id: "modal", onmousedown: (e) => { if (e.target === bg) closeModal(); } }, h("div", { class: "modal" }, content));
+  const bg = h("div", { class: "modal-bg", id: "modal", onmousedown: (e) => { if (e.target === bg) closeModal(); } }, h("div", { class: "modal" + (wide ? " wide" : "") }, content));
   document.body.append(bg);
   const first = bg.querySelector("input, select, textarea");
   if (first) first.focus();
@@ -1580,6 +1869,7 @@ function renderDrawer() {
     h("h3", {}, "Units"), unitsBlock,
     h("h3", {}, "Call details"), df, placeBlock,
     alertBlock,
+    callReportsBlock(c, d),
     h("h3", {}, "Persons"), personsBlock,
     h("h3", {}, "Vehicles"), vehiclesBlock,
     prior, closeBlock);
@@ -1871,7 +2161,17 @@ function exportView() {
         toast("Downloading the daily call log…");
       } }, "Download PDF")),
     h("div", { class: "muted" }, "Lists every call received that day with units, on-scene and closed times, and dispositions."));
-  return h("div", { class: "view" }, h("h2", {}, "Export data"), arch, pager, daily,
+  const nf = h("form", { onsubmit: (e) => {
+    e.preventDefault();
+    if (DEMO) { toast("Downloads are turned off in the demo."); return; }
+    const qs = new URLSearchParams(Object.entries(formData(nf)).filter(([, v]) => v)).toString();
+    window.location.href = "/api/nibrs/export" + (qs ? "?" + qs : "");
+  } }, h("div", { class: "row" }, field("Incidents from", "from", "", { type: "datetime-local" }), field("to", "to", "", { type: "datetime-local" }),
+    h("button", { class: "primary", style: "align-self:flex-end" }, "Download NIBRS data")));
+  const nibrsBox = can("nibrs") ? h("div", { class: "sub" }, h("h3", { style: "margin-top:0" }, "NIBRS crime data"),
+    h("div", { class: "muted" }, "Approved reports (Group A incidents) and Group B arrests, in FBI NIBRS codes, for the state's incident-based reporting program. Structured data for the state or a vendor to load — not a certified submission file."),
+    nf) : null;
+  return h("div", { class: "view" }, h("h2", {}, "Export data"), arch, pager, daily, nibrsBox,
     h("p", {}, "Downloads every call, narrative entry, unit time, person, vehicle, unit status change, and the audit log as JSON and CSV — " +
       "for import into Valcour when it returns or into a replacement system. Leave the dates blank to export everything."),
     h("p", { class: "muted" }, "The export contains criminal justice information. Store it only on agency-controlled, encrypted media. The export itself is recorded in the audit log."),
@@ -2014,6 +2314,14 @@ async function recordModal(kind, id) {
     flags.length ? h("div", { class: "caution-banner", role: "alert" }, h("strong", {}, "⚠ " + flags.map(label).join(", ")), r.flag_note ? ` — ${r.flag_note}` : "") : null,
     d.owner ? h("div", {}, "Owner: ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("persons", d.owner.id); } }, `${d.owner.ref} ${d.owner.description}`), " ", flagChips(d.owner.flags)) : null,
     d.vehicles && d.vehicles.length ? h("div", {}, "Vehicles: ", d.vehicles.map((v) => h("span", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("vehicles", v.id); } }, `${v.ref} ${v.description}`), " ", flagChips(v.flags), " "))) : null,
+    d.reports && d.reports.length ? [h("h3", {}, `Reports (${d.reports.length})`), h("table", {}, h("tbody", {}, d.reports.map((x) =>
+      h("tr", { class: "click", onclick: () => reportModal(x.id) }, h("td", { class: "mono" }, x.report_number), h("td", {}, x.title || ""),
+        h("td", {}, label(x.role || "")), h("td", {}, statusBadge(x.status))))))] : null,
+    d.arrests && d.arrests.length ? [h("h3", {}, `Arrests (${d.arrests.length})`), h("table", {}, h("tbody", {}, d.arrests.map((x) =>
+      h("tr", { class: "click", onclick: () => arrestModal(x.id) }, h("td", { class: "mono" }, x.arrest_number), h("td", { class: "mono" }, fmtShort(x.arrested_at)),
+        h("td", {}, x.charges || "")))))] : null,
+    d.property && d.property.length ? [h("h3", {}, `Property owned (${d.property.length})`), h("table", {}, h("tbody", {}, d.property.map((x) =>
+      h("tr", { class: "click", onclick: () => propertyModal(x.id) }, h("td", { class: "mono" }, x.item_number), h("td", {}, x.description), h("td", {}, label(x.status))))))] : null,
     h("h3", {}, `Call history (${d.history.length})`), hist,
     h("h3", {}, "Details"), form));
 }
@@ -2050,6 +2358,7 @@ function linkModal(kind, it) {
 }
 function recordsView() {
   S.rmsKind = S.rmsKind || "persons";
+  if (["reports", "arrests", "property"].includes(S.rmsKind)) return caseListView(S.rmsKind);
   const kind = S.rmsKind;
   const out = h("div", {});
   const q = h("input", { name: "q", placeholder: kind === "persons" ? "Name, alias, license # or phone" : kind === "places" ? "Address, business or contact name" : "Plate, VIN, make, model or color", "aria-label": "Search" });
@@ -2065,8 +2374,7 @@ function recordsView() {
             h("td", { class: "mono" }, x.ref), h("td", {}, x.description), h("td", {}, flagChips(x.flags)))))));
     } catch (ex) { toast(ex.message, true); }
   };
-  const tabs = h("div", { class: "row", style: "margin-bottom:10px" }, Object.entries(RMS).map(([k, v]) =>
-    h("button", { class: S.rmsKind === k ? "primary" : "", onclick: () => { S.rmsKind = k; renderView(); } }, v.title)),
+  const tabs = h("div", { class: "row", style: "margin-bottom:10px" }, recordTabs(),
     h("span", { class: "grow" }),
     can("rms.edit") ? h("button", { onclick: () => newRecordModal(kind) }, `+ New ${RMS[kind].one} record`) : null);
   const form = h("form", { onsubmit: run, class: "row" }, h("div", { class: "grow" }, q),
@@ -2074,6 +2382,381 @@ function recordsView() {
     h("button", { class: "primary" }, "Search"));
   setTimeout(() => { q.focus(); run(); }, 0);
   return h("div", { class: "view" }, h("h2", {}, "Records"), tabs, form, out);
+}
+
+// ---------------------------------------------------------------- reports, arrests, property
+const codeOpts = (obj) => Object.entries(obj || {}).map(([k, v]) => [k, `${k} — ${v}`]);
+const STATUS_CLASS = { DRAFT: "b-PENDING", RETURNED: "b-PENDING", SUBMITTED: "b-ACTIVE", APPROVED: "b-CLOSED" };
+const statusBadge = (st) => h("span", { class: `badge ${STATUS_CLASS[st] || ""}` }, label(st));
+function offenseGroups() {
+  const all = S.ref.nibrs_offenses || [];
+  return [["Group A (incident)", all.filter((o) => o.group === "A").map((o) => [o.code, `${o.code} — ${o.description}`])],
+    ["Group B (arrest only)", all.filter((o) => o.group === "B").map((o) => [o.code, `${o.code} — ${o.description}`])]];
+}
+function recordTabs() {
+  const tabs = Object.entries(RMS).map(([k, v]) => [k, v.title]);
+  if (can("report.view")) tabs.push(["reports", "Reports"], ["arrests", "Arrests"], ["property", "Property & evidence"]);
+  return tabs.map(([k, t]) => h("button", { class: S.rmsKind === k ? "primary" : "", onclick: () => { S.rmsKind = k; renderView(); } }, t));
+}
+async function tryAct(fn, okMsg, after) {
+  try { const r = await fn(); if (okMsg) toast(okMsg); if (after) await after(r); return r; }
+  catch (e) {
+    if (e.message === "Not signed in") return null;
+    if (e.data && e.data.problems) problemsModalNote(e.message, e.data.problems); else toast(e.message, true);
+    return null;
+  }
+}
+function problemsModalNote(msg, problems) {
+  const box = $("#problems-box");
+  const list = h("div", { class: "problems", id: "problems-box", role: "alert" }, h("strong", {}, msg), h("ul", {}, problems.map((p) => h("li", {}, p))));
+  if (box) box.replaceWith(list); else toast(`${msg} ${problems.join(" ")}`, true);
+}
+function personPicker(onPick, opts = {}) {
+  const q = h("input", { placeholder: "Search: last name, first name, or license #", "aria-label": "Search people" });
+  const res = h("div", {});
+  const search = async () => {
+    try {
+      const r = await api("GET", `/api/rms/persons?q=${encodeURIComponent(q.value)}`);
+      res.replaceChildren(r.results.length ? h("table", {}, h("tbody", {}, r.results.slice(0, 8).map((x) => h("tr", {},
+        h("td", { class: "mono" }, x.ref), h("td", {}, x.description, " ", flagChips(x.flags)),
+        h("td", {}, h("button", { class: "small primary", type: "button", onclick: () => onPick({ rms_person_id: x.id }, x.description) }, opts.useLabel || "Use"))))))
+        : h("div", { class: "muted" }, "No match. Create a new person below."));
+    } catch (e) { toast(e.message, true); }
+  };
+  q.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); search(); } });
+  const nf = {
+    last_name: h("input", { "aria-label": "Last name" }), first_name: h("input", { "aria-label": "First name" }),
+    dob: h("input", { type: "date", "aria-label": "Date of birth" }),
+    sex: h("select", { "aria-label": "Sex" }, ["", "M", "F", "U"].map((v) => h("option", { value: v }, v || "Sex"))),
+    race: h("select", { "aria-label": "Race" }, h("option", { value: "" }, "Race"), Object.entries(S.ref.nibrs_races || {}).map(([k, v]) => h("option", { value: k }, v))),
+  };
+  return h("div", { class: "picker" },
+    h("div", { class: "row" }, h("div", { class: "grow" }, q), h("button", { type: "button", onclick: search }, "Search")), res,
+    h("details", {}, h("summary", {}, "Not on file? Create a new person record"),
+      h("div", { class: "grid", style: "margin-top:6px" },
+        h("label", {}, "Last name *", nf.last_name), h("label", {}, "First name", nf.first_name), h("label", {}, "Date of birth", nf.dob),
+        h("label", {}, "Sex", nf.sex), h("label", {}, "Race", nf.race)),
+      h("button", { type: "button", style: "margin-top:6px", onclick: () => {
+        if (!nf.last_name.value.trim()) { toast("Enter a last name.", true); return; }
+        const person = Object.fromEntries(Object.entries(nf).map(([k, el]) => [k, el.value]).filter(([, v]) => v));
+        onPick({ person }, [person.last_name, person.first_name].filter(Boolean).join(", "));
+      } }, opts.createLabel || "Create and use")));
+}
+
+function callReportsBlock(c, d) {
+  if (!can("report.view")) return null;
+  const reps = d.reports || [];
+  const arr = d.arrests || [];
+  return h("div", {}, h("h3", {}, "Reports & arrests"),
+    reps.length || arr.length ? h("table", {}, h("tbody", {},
+      reps.map((x) => h("tr", { class: "click", onclick: () => reportModal(x.id) }, h("td", {}, "Report"), h("td", { class: "mono" }, x.report_number),
+        h("td", {}, x.title || ""), h("td", {}, statusBadge(x.status)))),
+      arr.map((x) => h("tr", { class: "click", onclick: () => arrestModal(x.id) }, h("td", {}, "Arrest"), h("td", { class: "mono" }, x.arrest_number),
+        h("td", {}, [x.last_name, x.first_name].filter(Boolean).join(", ")), h("td", {}))))) : h("div", { class: "muted" }, "None yet."),
+    h("div", { class: "row no-print", style: "margin-top:6px" },
+      can("report.write") ? h("button", { class: "small", onclick: () => tryAct(() => api("POST", "/api/reports", { call_id: c.id }), null,
+        (r) => { toast(`Report ${r.report_number} started` + (r.people_not_linked ? ` — ${r.people_not_linked} person(s) on the call aren't linked to records yet` : "")); refreshAll(); reportModal(r.id); }) }, "Write report") : null,
+      can("arrest.write") ? h("button", { class: "small", onclick: () => newArrestModal({ call_id: c.id, report_id: reps.length ? reps[0].id : null }) }, "Record arrest") : null));
+}
+
+async function reportModal(id) {
+  let d;
+  try { d = await api("GET", `/api/reports/${id}`); } catch (e) { toast(e.message, true); return; }
+  const r = d.report;
+  const C = d.can;
+  const reload = () => reportModal(id);
+  const run = (fn, msg) => tryAct(fn, msg, reload);
+  const ro = !C.edit;
+  const hasA = d.offenses.some((o) => o.group === "A");
+  // --- workflow bar
+  const flow = h("div", { class: "row" },
+    C.submit ? h("button", { class: "primary", onclick: () => tryAct(() => api("POST", `/api/reports/${id}/submit`), "Report submitted for approval", reload) }, "Submit for approval") : null,
+    C.approve ? h("button", { class: "primary", onclick: () => run(() => api("POST", `/api/reports/${id}/approve`), "Report approved") }, "Approve") : null,
+    C.return ? h("button", { onclick: () => ask(`Return ${r.report_number} to the author?`, { input: { label: "What needs to change?" }, okLabel: "Return report" })
+      .then((reason) => reason && run(() => api("POST", `/api/reports/${id}/return`, { reason }), "Report returned")) }, "Return for changes") : null,
+    h("span", { class: "grow" }), h("button", { onclick: closeModal }, "Close"));
+  const problems = d.problems.length ? h("div", { class: "problems", id: "problems-box", role: "alert" },
+    h("strong", {}, `NIBRS check: ${d.problems.length} item(s) to fix before submitting`), h("ul", {}, d.problems.map((p) => h("li", {}, p))))
+    : h("div", { id: "problems-box", class: "muted" }, hasA ? "NIBRS check: OK" : "");
+  // --- details
+  const df = h("form", { onsubmit: (e) => { e.preventDefault(); const b = formData(df); b.version = r.version; run(() => api("PUT", `/api/reports/${id}`, b), "Report saved"); } },
+    h("fieldset", { disabled: ro, class: "plain" },
+      h("div", { class: "grid" },
+        field("Report type", "report_type", r.report_type, { options: S.ref.report_types, blank: false }),
+        field("Title", "title", r.title, { max: 150, cls: "wide" }),
+        field("Occurred from", "occurred_from", r.occurred_from, { type: "datetime-local" }),
+        field("Occurred to", "occurred_to", r.occurred_to, { type: "datetime-local" }),
+        field("Reported", "reported_at", r.reported_at, { type: "datetime-local" }),
+        field("Location", "location_address", r.location_address, { max: 200, cls: "wide" }),
+        field("City / town", "location_city", r.location_city, { max: 80 }),
+        h("label", { class: "check" }, h("input", { type: "checkbox", name: "offender_unknown", checked: !!r.offender_unknown }), "Offender unknown"),
+        field("Narrative", "narrative", r.narrative, { textarea: true, rows: 10, max: 50000, cls: "full" })),
+      C.edit ? h("button", { class: "primary", style: "margin-top:6px" }, "Save report") : null));
+  // --- clearance
+  const cf = h("form", { class: "row", onsubmit: (e) => { e.preventDefault(); run(() => api("PUT", `/api/reports/${id}`, formData(cf)), "Clearance saved"); } },
+    h("fieldset", { disabled: !C.clearance, class: "plain row" },
+      field("Clearance", "clearance", r.clearance, { options: S.ref.clearances, blank: false }),
+      field("Exceptional clearance reason", "exceptional_code", r.exceptional_code, { options: codeOpts(S.ref.nibrs_exceptional) }),
+      field("Cleared on", "cleared_at", r.cleared_at, { type: "datetime-local" }),
+      C.clearance ? h("button", { style: "align-self:flex-end" }, "Save clearance") : null));
+  // --- offenses
+  const sel = (name, value, opts, onchange, disabled) => h("select", { "aria-label": name, disabled, onchange },
+    h("option", { value: "" }, ""), opts.map(([k, v]) => h("option", { value: k, selected: k === value }, v)));
+  const W = S.ref.nibrs_weapons || {};
+  const offTbl = h("table", {}, h("thead", {}, h("tr", {}, ["Offense", "A/C", "Location", "Weapon/force", "Statute", ""].map((t) => h("th", {}, t)))),
+    h("tbody", {}, d.offenses.length ? d.offenses.map((o) => h("tr", {},
+      h("td", {}, h("strong", {}, o.offense_code), ` ${o.description}`, o.group === "B" ? h("span", { class: "muted" }, " (Group B)") : null),
+      h("td", {}, o.attempted === "A" ? "Attempted" : "Completed"),
+      h("td", {}, C.edit ? sel("Location type", o.location_type, codeOpts(S.ref.nibrs_locations), (e) => run(() => api("PUT", `/api/report-offenses/${o.id}`, { location_type: e.target.value }), null))
+        : o.location_type ? `${o.location_type} ${(S.ref.nibrs_locations || {})[o.location_type] || ""}` : h("span", { class: "error" }, "—")),
+      h("td", {}, C.edit && (o.weapons || "").split(",").filter(Boolean).length <= 1
+        ? sel("Weapon/force", (o.weapons || "").split(",")[0] || "", codeOpts(W), (e) => run(() => api("PUT", `/api/report-offenses/${o.id}`, { weapons: e.target.value ? [e.target.value] : [] }), null))
+        : (o.weapons || "").split(",").filter(Boolean).map((w) => `${w} ${W[w] || ""}`).join("; ")),
+      h("td", {}, o.statute || ""),
+      h("td", {}, C.edit ? h("button", { class: "small danger", onclick: () => run(() => api("DELETE", `/api/report-offenses/${o.id}`), "Offense removed") }, "remove") : null)))
+      : h("tr", {}, h("td", { colspan: 6, class: "muted" }, "No offenses. (Reports without a crime, like found property or information, don't need one.)"))));
+  const of = h("form", { onsubmit: (e) => { e.preventDefault(); const b = formData(of); b.weapons = [b.w1, b.w2, b.w3].filter(Boolean); delete b.w1; delete b.w2; delete b.w3;
+    run(() => api("POST", `/api/reports/${id}/offenses`, b), "Offense added"); } },
+    h("div", { class: "grid" },
+      field("Offense (NIBRS) *", "offense_code", "", { groups: offenseGroups(), required: true, cls: "wide" }),
+      field("Attempted / completed", "attempted", "C", { options: [["C", "Completed"], ["A", "Attempted"]], blank: false }),
+      field("Location type", "location_type", "", { options: codeOpts(S.ref.nibrs_locations), cls: "wide" }),
+      field("Weapon/force 1", "w1", "", { options: codeOpts(W) }), field("Weapon/force 2", "w2", "", { options: codeOpts(W) }),
+      field("Weapon/force 3", "w3", "", { options: codeOpts(W) }),
+      field("Vermont statute", "statute", "", { max: 120, placeholder: "e.g. 13 V.S.A. § 1023" })),
+    h("button", { style: "margin-top:6px" }, "Add offense"));
+  // --- people
+  const pplTbl = h("table", {}, h("thead", {}, h("tr", {}, ["Role", "Person", "Age/Sex", "Victim type", "Injury", "Relationship to offender", ""].map((t) => h("th", {}, t)))),
+    h("tbody", {}, d.persons.length ? d.persons.map((x) => {
+      const put = (k) => (e) => run(() => api("PUT", `/api/report-persons/${x.id}`, { [k]: e.target.value }), null);
+      const isV = x.role === "VICTIM";
+      return h("tr", {},
+        h("td", {}, label(x.role)),
+        h("td", {}, x.record ? [h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("persons", x.record.id); } }, `${x.record.ref} ${x.record.description}`), " ", flagChips(x.record.flags)] : (x.victim_name || "")),
+        h("td", {}, x.record ? [x.record.age ?? "?", x.record.sex || ""].join(" / ") : ""),
+        h("td", {}, isV ? sel("Victim type", x.victim_type, codeOpts(S.ref.nibrs_victim_types), put("victim_type"), ro) : ""),
+        h("td", {}, isV ? sel("Injury", x.injury, codeOpts(S.ref.nibrs_injuries), put("injury"), ro) : ""),
+        h("td", {}, isV ? sel("Relationship", x.relationship, codeOpts(S.ref.nibrs_relationships), put("relationship"), ro) : ""),
+        h("td", {}, C.edit ? h("button", { class: "small danger", onclick: () => run(() => api("DELETE", `/api/report-persons/${x.id}`), "Removed") }, "remove") : null));
+    }) : h("tr", {}, h("td", { colspan: 7, class: "muted" }, "No people yet."))));
+  const roleSel = h("select", { "aria-label": "Role" }, (S.ref.report_roles || []).map((x) => h("option", { value: x }, label(x))));
+  const bizName = h("input", { placeholder: "Business / society victim name (instead of a person)", "aria-label": "Business or society victim name" });
+  const bizType = h("select", { "aria-label": "Victim type" }, codeOpts(S.ref.nibrs_victim_types).filter(([k]) => !["I", "L"].includes(k)).map(([k, v]) => h("option", { value: k }, v)));
+  const addPerson = C.edit ? h("div", { class: "sub" }, h("div", { class: "row" }, h("strong", {}, "Add person as"), roleSel),
+    personPicker((pick) => run(() => api("POST", `/api/reports/${id}/persons`, { role: roleSel.value, ...pick }), "Person added")),
+    h("div", { class: "row", style: "margin-top:6px" }, h("div", { class: "grow" }, bizName), bizType,
+      h("button", { type: "button", onclick: () => bizName.value.trim() && run(() => api("POST", `/api/reports/${id}/persons`, { role: "VICTIM", victim_name: bizName.value, victim_type: bizType.value }), "Victim added") }, "Add victim"))) : null;
+  // --- vehicles
+  const vehTbl = d.vehicles.length ? h("table", {}, h("tbody", {}, d.vehicles.map((v) => h("tr", {}, h("td", {}, label(v.role)),
+    h("td", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("vehicles", v.record.id); } }, `${v.record.ref} ${v.record.description}`), " ", flagChips(v.record.flags)),
+    h("td", {}, C.edit ? h("button", { class: "small danger", onclick: () => run(() => api("DELETE", `/api/report-vehicles/${v.id}`), "Removed") }, "remove") : null)))))
+    : h("div", { class: "muted" }, "No vehicles.");
+  const vq = h("input", { placeholder: "Plate or VIN", "aria-label": "Vehicle plate or VIN" });
+  const vRole = h("select", { "aria-label": "Vehicle role" }, (S.ref.report_vehicle_roles || []).map((x) => h("option", { value: x }, label(x))));
+  const addVehicle = C.edit ? h("div", { class: "row", style: "margin-top:6px" }, h("div", { class: "grow" }, vq), vRole,
+    h("button", { type: "button", onclick: async () => {
+      if (!vq.value.trim()) return;
+      const r2 = await api("GET", `/api/rms/vehicles?q=${encodeURIComponent(vq.value)}`).catch(() => ({ results: [] }));
+      const body = r2.results.length ? { rms_vehicle_id: r2.results[0].id } : { vehicle: { plate: vq.value } };
+      run(() => api("POST", `/api/reports/${id}/vehicles`, { ...body, role: vRole.value }), r2.results.length ? `Linked ${r2.results[0].ref}` : "New vehicle record created");
+    } }, "Add vehicle")) : null;
+  // --- property / arrests / supplements
+  const propTbl = d.property.length ? h("table", {}, h("tbody", {}, d.property.map((p) => h("tr", { class: "click", onclick: () => propertyModal(p.id) },
+    h("td", { class: "mono" }, p.item_number), h("td", {}, p.description), h("td", {}, p.loss_type ? (S.ref.nibrs_loss_types || {})[p.loss_type] : ""),
+    h("td", {}, p.value != null ? `$${p.value}` : ""), h("td", {}, label(p.status))))))
+    : h("div", { class: "muted" }, "No property.");
+  const arrTbl = d.arrests.length ? h("table", {}, h("tbody", {}, d.arrests.map((a) => h("tr", { class: "click", onclick: () => arrestModal(a.id) },
+    h("td", { class: "mono" }, a.arrest_number), h("td", {}, [a.last_name, a.first_name].filter(Boolean).join(", ")), h("td", { class: "mono" }, fmtShort(a.arrested_at))))))
+    : h("div", { class: "muted" }, "No arrests.");
+  const supText = h("textarea", { rows: 3, maxlength: 50000, placeholder: "Supplement: follow-up information (saved permanently, can't be edited)", "aria-label": "Supplement" });
+  const supps = h("div", {}, d.supplements.map((x) => h("div", { class: "sub" }, h("div", { class: "muted" }, `${fmt(x.at)} — ${x.username}`), h("div", { class: "pre" }, x.text))),
+    C.supplement ? h("div", { style: "margin-top:6px" }, supText, h("button", { style: "margin-top:4px", onclick: () => supText.value.trim() && run(() => api("POST", `/api/reports/${id}/supplements`, { text: supText.value }), "Supplement added") }, "Add supplement")) : null);
+  openModal(h("div", {},
+    h("div", { class: "row" }, h("h2", { style: "margin:0" }, `Report ${r.report_number}`), statusBadge(r.status), h("span", { class: "muted" }, label(r.report_type))),
+    h("div", { class: "muted" }, `Author: ${d.author || "?"}`, d.approver ? ` · Approved by ${d.approver} ${fmtShort(r.approved_at)}` : "",
+      d.call ? [" · Call ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); closeModal(); openCall(d.call.id); } }, d.call.call_number)] : "",
+      d.place ? [" · Place ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("places", d.place.id); } }, d.place.ref), " ", flagChips(d.place.flags)] : ""),
+    r.status === "RETURNED" && r.return_reason ? h("div", { class: "problems", role: "alert" }, h("strong", {}, "Returned for changes: "), r.return_reason) : null,
+    flow, problems,
+    h("h3", {}, "Report"), df,
+    h("h3", {}, "Offenses"), offTbl, C.edit ? of : null,
+    h("h3", {}, "People"), pplTbl, addPerson,
+    h("h3", {}, "Vehicles"), vehTbl, addVehicle,
+    h("h3", {}, "Property"), propTbl, can("property.write") ? h("button", { class: "small", style: "margin-top:6px", onclick: () => newPropertyModal({ report_id: id }) }, "+ Add property") : null,
+    h("h3", {}, "Arrests"), arrTbl, can("arrest.write") ? h("button", { class: "small", style: "margin-top:6px", onclick: () => newArrestModal({ report_id: id, call_id: r.call_id }) }, "+ Record arrest") : null,
+    h("h3", {}, "Clearance"), cf,
+    h("h3", {}, `Supplements (${d.supplements.length})`), supps), true);
+}
+
+function arrestFields(a) {
+  a = a || {};
+  return [
+    field("Arrested at", "arrested_at", a.arrested_at || new Date().toISOString(), { type: "datetime-local" }),
+    field("Location", "location", a.location, { max: 200, cls: "wide" }),
+    field("Arrest type (NIBRS)", "arrest_type", a.arrest_type || "O", { options: codeOpts(S.ref.nibrs_arrest_types), blank: false, cls: "wide" }),
+    field("Armed with", "armed_with", a.armed_with || "01", { options: codeOpts(S.ref.nibrs_armed_with), blank: false }),
+    field("Arresting officer", "arresting_officer", a.arresting_officer, { max: 150 }),
+    field("Custody", "custody_status", a.custody_status, { options: S.ref.custody_statuses }),
+    field("Release type / conditions", "release_type", a.release_type, { max: 60 }), field("Bail", "bail", a.bail, { max: 60 }),
+    field("Court", "court", a.court, { max: 120 }), field("Court date", "court_date", a.court_date, { type: "date" }),
+    field("Citation #", "citation_number", a.citation_number, { max: 40 }),
+    field("Juvenile disposition (under 18)", "juvenile_disposition", a.juvenile_disposition, { options: [["H", "Handled within department"], ["R", "Referred to other authorities"]] }),
+    field("Notes", "notes", a.notes, { textarea: true, rows: 3, max: 4000, cls: "full" }),
+  ];
+}
+function chargeFields() {
+  return [field("Charge description *", "description", "", { max: 300, required: true, cls: "wide" }),
+    field("Vermont statute", "statute", "", { max: 120, placeholder: "e.g. 23 V.S.A. § 1201" }),
+    field("NIBRS offense", "offense_code", "", { groups: offenseGroups() }),
+    field("Level", "level", "MISDEMEANOR", { options: S.ref.charge_levels, blank: false })];
+}
+function newArrestModal(opts) {
+  let picked = null;
+  const who = h("div", { class: "muted" }, "Arrestee: not chosen yet");
+  const err = h("div", { class: "error" });
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      if (!picked) { err.textContent = "Choose or create the arrestee first."; return; }
+      const b = formData(f);
+      const charge = { description: b.description, statute: b.statute, offense_code: b.offense_code, level: b.level };
+      for (const k of Object.keys(charge)) delete b[k];
+      try {
+        const r = await api("POST", "/api/arrests", { ...b, ...picked, report_id: opts.report_id || null, call_id: opts.call_id || null, charges: charge.description ? [charge] : [] });
+        toast(`Arrest ${r.arrest_number} recorded`); await refreshAll(); arrestModal(r.id);
+      } catch (ex) { err.textContent = ex.message; }
+    },
+  }, h("div", { class: "grid" }, arrestFields(null)), h("h3", {}, "First charge"), h("div", { class: "grid" }, chargeFields()),
+    h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "primary" }, "Record arrest"), h("button", { type: "button", onclick: closeModal }, "Cancel"), err));
+  openModal(h("div", {}, h("h2", {}, "Record arrest"), h("h3", {}, "Arrestee"), who,
+    personPicker((pick, desc) => { picked = pick; who.textContent = `Arrestee: ${desc}`; who.className = ""; }, { useLabel: "Choose", createLabel: "Create and choose" }),
+    h("h3", {}, "Arrest"), f), true);
+}
+async function arrestModal(id) {
+  let d;
+  try { d = await api("GET", `/api/arrests/${id}`); } catch (e) { toast(e.message, true); return; }
+  const a = d.arrest;
+  const reload = () => arrestModal(id);
+  const ed = can("arrest.write");
+  const f = h("form", { onsubmit: (e) => { e.preventDefault(); const b = formData(f); b.version = a.version; tryAct(() => api("PUT", `/api/arrests/${id}`, b), "Arrest saved", reload); } },
+    h("fieldset", { disabled: !ed, class: "plain" }, h("div", { class: "grid" }, arrestFields(a)), ed ? h("button", { class: "primary", style: "margin-top:6px" }, "Save") : null));
+  const cf = h("form", { onsubmit: (e) => { e.preventDefault(); tryAct(() => api("POST", `/api/arrests/${id}/charges`, formData(cf)), "Charge added", reload); } },
+    h("div", { class: "grid" }, chargeFields()), h("button", { style: "margin-top:6px" }, "Add charge"));
+  openModal(h("div", {},
+    h("div", { class: "row" }, h("h2", { style: "margin:0" }, `Arrest ${a.arrest_number}`), h("span", { class: "grow" }), h("button", { onclick: closeModal }, "Close")),
+    h("div", {}, "Arrestee: ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("persons", d.person.id); } }, `${d.person.ref} ${d.person.description}`),
+      d.person.age != null ? ` · age ${d.person.age} at arrest` : "", " ", flagChips(d.person.flags)),
+    h("div", { class: "muted" }, d.report ? ["Report ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); reportModal(d.report.id); } }, d.report.report_number), " "] : "",
+      d.call ? ["Call ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); closeModal(); openCall(d.call.id); } }, d.call.call_number)] : ""),
+    h("h3", {}, "Charges"), h("table", {}, h("thead", {}, h("tr", {}, ["Charge", "Statute", "NIBRS", "Level", ""].map((t) => h("th", {}, t)))),
+      h("tbody", {}, d.charges.length ? d.charges.map((ch) => h("tr", {}, h("td", {}, ch.description), h("td", {}, ch.statute || ""), h("td", {}, ch.offense_code || ""),
+        h("td", {}, label(ch.level)), h("td", {}, ed ? h("button", { class: "small danger", onclick: () => tryAct(() => api("DELETE", `/api/arrest-charges/${ch.id}`), "Charge removed", reload) }, "remove") : null)))
+        : h("tr", {}, h("td", { colspan: 5, class: "muted" }, "No charges yet.")))),
+    ed ? cf : null, h("h3", {}, "Arrest details"), f), true);
+}
+
+function propertyFields(p) {
+  p = p || {};
+  return [
+    field("Description *", "description", p.description, { max: 300, required: true, cls: "wide" }),
+    field("Class", "property_class", p.property_class || "EVIDENCE", { options: S.ref.property_classes, blank: false }),
+    field("Loss type (NIBRS)", "loss_type", p.loss_type, { options: codeOpts(S.ref.nibrs_loss_types) }),
+    field("Category (NIBRS)", "category", p.category, { options: codeOpts(S.ref.nibrs_property_categories), cls: "wide" }),
+    field("Make", "make", p.make, { max: 60 }), field("Model", "model", p.model, { max: 60 }), field("Serial #", "serial", p.serial, { max: 60 }),
+    field("Quantity", "quantity", p.quantity || 1, { type: "number" }), field("Value ($)", "value", p.value ?? "", { type: "number", step: "0.01" }),
+    field("Owner (person record, e.g. P-12)", "owner_ref", p.owner_person_id ? `P-${p.owner_person_id}` : "", { max: 12 }),
+    field("Recovered", "recovered_at", p.recovered_at, { type: "datetime-local" }),
+    field("Notes", "notes", p.notes, { textarea: true, rows: 2, max: 4000, cls: "full" }),
+  ];
+}
+const propBody = (b) => { b.owner_person_id = b.owner_ref ? Number(String(b.owner_ref).replace(/[^0-9]/g, "")) || null : null; delete b.owner_ref; return b; };
+function newPropertyModal(opts) {
+  const err = h("div", { class: "error" });
+  const inCustody = h("input", { type: "checkbox", checked: true });
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api("POST", "/api/property", { ...propBody(formData(f)), report_id: opts.report_id || null, in_custody: inCustody.checked });
+        toast(`Item ${r.item_number} logged`); propertyModal(r.id);
+      } catch (ex) { err.textContent = ex.message; }
+    },
+  }, h("div", { class: "grid" }, propertyFields(null), field("Storage location", "storage_location", "", { max: 120 }), field("Collected from", "collected_from", "", { max: 150 })),
+    h("label", { class: "check", style: "margin-top:8px" }, inCustody, "In police custody (start the chain of custody). Untick for items only reported, like a stolen bike."),
+    h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "primary" }, "Log item"), h("button", { type: "button", onclick: closeModal }, "Cancel"), err));
+  openModal(h("div", {}, h("h2", {}, "Add property / evidence"), f), true);
+}
+async function propertyModal(id) {
+  let d;
+  try { d = await api("GET", `/api/property/${id}`); } catch (e) { toast(e.message, true); return; }
+  const p = d.item;
+  const reload = () => propertyModal(id);
+  const ed = can("property.write");
+  const f = h("form", { onsubmit: (e) => { e.preventDefault(); const b = propBody(formData(f)); b.version = p.version; tryAct(() => api("PUT", `/api/property/${id}`, b), "Item saved", reload); } },
+    h("fieldset", { disabled: !ed, class: "plain" }, h("div", { class: "grid" }, propertyFields(p)), ed ? h("button", { class: "primary", style: "margin-top:6px" }, "Save") : null));
+  const closedOut = ["RELEASED", "DISPOSED"].includes(p.status);
+  const af = h("form", { onsubmit: (e) => { e.preventDefault(); tryAct(() => api("POST", `/api/property/${id}/custody`, formData(af)), "Custody updated", reload); } },
+    h("div", { class: "grid" },
+      field("Action", "action", "TRANSFERRED", { options: (S.ref.custody_actions || []).filter((x) => x !== "COLLECTED"), blank: false }),
+      field("To (person / agency)", "to_party", "", { max: 150 }), field("Storage location", "location", "", { max: 120 }),
+      field("Note (required for disposal: method and authority)", "note", "", { max: 1000, cls: "wide" })),
+    h("button", { style: "margin-top:6px" }, "Record custody change"));
+  openModal(h("div", {},
+    h("div", { class: "row" }, h("h2", { style: "margin:0" }, `Item ${p.item_number}`), h("span", { class: "badge" }, label(p.status)), h("span", { class: "grow" }), h("button", { onclick: closeModal }, "Close")),
+    h("div", { class: "muted" }, p.storage_location ? `Location: ${p.storage_location} · ` : "",
+      d.report ? ["Report ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); reportModal(d.report.id); } }, d.report.report_number)] : "",
+      d.owner ? [" · Owner ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("persons", d.owner.id); } }, `${d.owner.ref} ${d.owner.description}`)] : ""),
+    h("h3", {}, "Chain of custody"), h("table", {}, h("thead", {}, h("tr", {}, ["When", "Action", "From", "To", "Location", "By", "Note"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, d.custody.length ? d.custody.map((x) => h("tr", {}, h("td", { class: "mono" }, fmt(x.at)), h("td", {}, label(x.action)), h("td", {}, x.from_party || ""),
+        h("td", {}, x.to_party || ""), h("td", {}, x.location || ""), h("td", {}, x.username || ""), h("td", {}, x.note || "")))
+        : h("tr", {}, h("td", { colspan: 7, class: "muted" }, "Not in police custody.")))),
+    ed && !closedOut && p.status !== "NOT_IN_CUSTODY" ? af : null,
+    h("h3", {}, "Details"), f), true);
+}
+
+function caseListView(kind) {
+  const out = h("div", {});
+  const q = h("input", { placeholder: kind === "reports" ? "Report #, title, address or narrative text" : kind === "arrests" ? "Arrest #, name or citation #" : "Item #, description, serial # or location", "aria-label": "Search" });
+  const extra = kind === "reports" ? h("select", { "aria-label": "Status" }, h("option", { value: "" }, "Any status"),
+    ["SUBMITTED", "RETURNED", "DRAFT", "APPROVED"].map((x) => h("option", { value: x }, x === "SUBMITTED" ? "Awaiting approval" : label(x))))
+    : kind === "property" ? h("select", { "aria-label": "Status" }, h("option", { value: "" }, "Any status"),
+      ["IN_CUSTODY", "CHECKED_OUT", "RELEASED", "DISPOSED", "NOT_IN_CUSTODY"].map((x) => h("option", { value: x }, label(x)))) : null;
+  const mine = kind === "reports" ? h("input", { type: "checkbox" }) : null;
+  const run = async (e) => {
+    if (e) e.preventDefault();
+    const qs = new URLSearchParams({ q: q.value, ...(extra && extra.value ? { status: extra.value } : {}), ...(mine && mine.checked ? { mine: "1" } : {}) }).toString();
+    try {
+      const r = await api("GET", `/api/${kind}?${qs}`);
+      const rows = r.results;
+      let head, cells, open;
+      if (kind === "reports") {
+        head = ["Report #", "Title", "Offenses", "Occurred", "Author", "Status", "Clearance"];
+        cells = (x) => [h("td", { class: "mono" }, x.report_number), h("td", {}, x.title || label(x.report_type)), h("td", {}, x.offenses || ""), h("td", { class: "mono" }, fmtShort(x.occurred_from)),
+          h("td", {}, x.author || ""), h("td", {}, statusBadge(x.status)), h("td", {}, label(x.clearance))];
+        open = (x) => reportModal(x.id);
+      } else if (kind === "arrests") {
+        head = ["Arrest #", "Arrestee", "When", "Charges", "Custody"];
+        cells = (x) => [h("td", { class: "mono" }, x.arrest_number), h("td", {}, [x.last_name, x.first_name].filter(Boolean).join(", "), " ", flagChips((x.flags || "").split(",").filter(Boolean))),
+          h("td", { class: "mono" }, fmtShort(x.arrested_at)), h("td", {}, x.charges || ""), h("td", {}, label(x.custody_status || ""))];
+        open = (x) => arrestModal(x.id);
+      } else {
+        head = ["Item #", "Description", "Class", "Serial", "Status", "Location", "Report"];
+        cells = (x) => [h("td", { class: "mono" }, x.item_number), h("td", {}, x.description), h("td", {}, label(x.property_class)), h("td", {}, x.serial || ""),
+          h("td", {}, label(x.status)), h("td", {}, x.storage_location || ""), h("td", { class: "mono" }, x.report_number || "")];
+        open = (x) => propertyModal(x.id);
+      }
+      out.replaceChildren(h("div", { class: "muted", style: "margin:8px 0" }, `${rows.length} found`),
+        h("div", { class: "scroll-x" }, h("table", {}, h("thead", {}, h("tr", {}, head.map((t) => h("th", {}, t)))),
+          h("tbody", {}, rows.map((x) => h("tr", { class: "click", onclick: () => open(x) }, cells(x)))))));
+    } catch (ex) { toast(ex.message, true); }
+  };
+  const newBtn = kind === "reports" && can("report.write") ? h("button", { onclick: () => tryAct(() => api("POST", "/api/reports", {}), null, (r) => { toast(`Report ${r.report_number} started`); reportModal(r.id); }) }, "+ New report")
+    : kind === "arrests" && can("arrest.write") ? h("button", { onclick: () => newArrestModal({}) }, "+ Record arrest")
+      : kind === "property" && can("property.write") ? h("button", { onclick: () => newPropertyModal({}) }, "+ Add property") : null;
+  const form = h("form", { onsubmit: run, class: "row" }, h("div", { class: "grow" }, q), extra,
+    mine ? h("label", { class: "check" }, mine, "Only mine") : null, h("button", { class: "primary" }, "Search"));
+  setTimeout(() => { q.focus(); run(); }, 0);
+  return h("div", { class: "view" }, h("h2", {}, "Records"), h("div", { class: "row", style: "margin-bottom:10px" }, recordTabs(), h("span", { class: "grow" }), newBtn), form, out);
 }
 
 </script>
