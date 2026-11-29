@@ -23,13 +23,13 @@ class ApiError(Exception):
 # Permissions
 # ---------------------------------------------------------------------------
 _BASE_DISPATCH = {"view", "call.create", "call.edit", "call.close", "narrative",
-                  "unit.status.any", "unit.crew", "entity.edit", "time.edit", "alert.send"}
+                  "unit.status.any", "unit.crew", "entity.edit", "time.edit", "alert.send", "rms.view", "rms.edit"}
 PERMS = {
     "admin": _BASE_DISPATCH | {"call.reopen", "unit.manage", "export", "audit", "admin"},
     "supervisor": _BASE_DISPATCH | {"call.reopen", "unit.manage", "export", "audit"},
     "dispatcher": set(_BASE_DISPATCH),
-    "officer": {"view", "call.create", "narrative", "unit.status.own", "entity.edit"},
-    "records": {"view", "export"},
+    "officer": {"view", "call.create", "narrative", "unit.status.own", "entity.edit", "rms.view", "rms.edit"},
+    "records": {"view", "export", "rms.view", "rms.edit"},
 }
 
 
@@ -349,6 +349,8 @@ def reference(req):
         "unit_types": seed.UNIT_TYPES,
         "unit_type_discipline": seed.UNIT_TYPE_DISCIPLINE,
         "disciplines": seed.DISCIPLINES,
+        "person_flags": seed.PERSON_FLAGS, "place_flags": seed.PLACE_FLAGS, "vehicle_flags": seed.VEHICLE_FLAGS,
+        "place_types": seed.PLACE_TYPES,
         "active911": req.app.alerter.public_status() if getattr(req.app, "alerter", None) else {"enabled": False},
         "person_roles": seed.PERSON_ROLES,
         "vehicle_roles": seed.VEHICLE_ROLES,
@@ -380,6 +382,11 @@ def board(req):
         """SELECT c.id, c.call_number, c.case_number, c.status, c.received_at, c.call_type, c.priority,
                   c.source, c.location_address, c.location_city, c.location_common, c.caller_name,
                   c.disposition, c.closed_at, c.updated_at, c.discipline,
+                  (EXISTS (SELECT 1 FROM rms_places p WHERE p.id = c.rms_place_id AND p.flags <> '')
+                   OR EXISTS (SELECT 1 FROM call_persons e JOIN rms_persons r ON r.id = e.rms_person_id
+                              WHERE e.call_id = c.id AND e.deleted = 0 AND r.flags <> '')
+                   OR EXISTS (SELECT 1 FROM call_vehicles e JOIN rms_vehicles r ON r.id = e.rms_vehicle_id
+                              WHERE e.call_id = c.id AND e.deleted = 0 AND r.flags <> '')) AS caution,
                   (SELECT group_concat(unit_code, ' ') FROM call_units cu
                     WHERE cu.call_id = c.id AND cu.cleared_at IS NULL) AS units
            FROM calls c
@@ -464,6 +471,9 @@ def create_call(req):
         if s(req.body, "narrative", 8000):
             add_narrative(c, req, call_id, s(req.body, "narrative", 8000))
         db.audit(c, req.user, req.ip, "CALL_CREATE", "call", call_id, {"call_number": call_number, **f})
+        if f.get("location_address"):
+            from . import rms
+            rms.auto_link_place(c, req, call_id)
         # Optional: immediately dispatch units supplied on creation.
         for uid in req.body.get("assign_units") or []:
             unit = get_unit(c, req, int(uid))
@@ -489,11 +499,13 @@ def call_detail(req, call_id):
             "SELECT id, discipline, kind, status, created_at, sent_at, attempts, last_error, note FROM alerts"
             " WHERE call_id=? ORDER BY id", (call_id,))),
     }
-    if call["location_address"]:
+    if call.get("location_key"):
         out["prior_at_address"] = rows_to_list(c.execute(
             "SELECT id, call_number, received_at, call_type, disposition FROM calls"
-            " WHERE agency_id=? AND id<>? AND location_address = ? COLLATE NOCASE"
-            " ORDER BY received_at DESC LIMIT 15", (req.app.agency_id, call_id, call["location_address"])))
+            " WHERE agency_id=? AND id<>? AND location_key = ?"
+            " ORDER BY received_at DESC LIMIT 15", (req.app.agency_id, call_id, call["location_key"])))
+    from . import rms
+    rms.enrich_call_detail(c, req, out)
     with db.tx() as wc:
         db.audit(wc, req.user, req.ip, "CALL_VIEW", "call", call_id)
     return out
@@ -516,6 +528,10 @@ def update_call(req, call_id):
         sets = ", ".join(f"{k}=?" for k in changes)
         c.execute(f"UPDATE calls SET {sets} WHERE id=?", [f[k] for k in changes] + [call_id])
         touch_call(c, call_id)
+        if "location_address" in changes:
+            from . import rms
+            c.execute("UPDATE calls SET rms_place_id=NULL WHERE id=?", (call_id,))
+            rms.auto_link_place(c, req, call_id)
         visible = [k for k in ("call_type", "priority", "discipline", "location_address", "received_at") if k in changes]
         if visible:
             add_narrative(c, req, call_id, "Changed " + "; ".join(
@@ -1084,6 +1100,9 @@ EXPORT_TABLES = {
     "call_types": (None, None),
     "dispositions": (None, None),
     "users": (["id", "username", "full_name", "badge", "role", "active", "created_at"], None),
+    "rms_persons": (None, None),
+    "rms_places": (None, None),
+    "rms_vehicles": (None, None),
     "audit_log": (None, "at"),
 }
 
@@ -1144,6 +1163,9 @@ Conventions
   call_narrative.call_id, call_units.call_id, call_persons.call_id and call_vehicles.call_id reference calls.id.
 * call_units holds per-unit timestamps (dispatched/enroute/onscene/transport/cleared) for each call.
 * call_persons / call_vehicles rows with deleted=1 were removed by a user but are retained for the record.
+* rms_persons / rms_places / rms_vehicles are the master records. call_persons.rms_person_id,
+  call_vehicles.rms_vehicle_id and calls.rms_place_id link calls to them. rms_vehicles.owner_person_id
+  references rms_persons.id. "flags" is a comma-separated list of caution/hazard codes.
 * call_narrative is append-only; entry_type SYSTEM rows are automatic chronology, NOTE rows were typed by users.
 * audit_log is a hash chain (each hash = sha256 of the previous hash and the row). Verify with
   `python manage.py verify-audit` against the original database.
@@ -1246,6 +1268,7 @@ def make_export_zip(app, date_from=None, date_to=None):
         },
         "calls": nested,
         "units": tables["units"], "unit_status_log": tables["unit_status_log"],
+        "records": {"persons": tables["rms_persons"], "places": tables["rms_places"], "vehicles": tables["rms_vehicles"]},
         "call_types": tables["call_types"], "dispositions": tables["dispositions"], "users": tables["users"],
     }
     buf = io.BytesIO()

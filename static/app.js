@@ -302,6 +302,7 @@ async function refreshAll() {
 // ---------------------------------------------------------------- shell
 function renderShell() {
   const views = [["board", "Board"], ["search", "Search"]];
+  if (can("rms.view")) views.push(["records", "Records"]);
   if (can("admin") || can("unit.manage")) views.push(["admin", "Admin"]);
   if (can("audit")) views.push(["audit", "Audit"]);
   if (can("export")) views.push(["export", "Export"]);
@@ -347,6 +348,7 @@ function renderView() {
   if (!main) return;
   if (S.view === "board") renderBoard();
   else if (S.view === "search") main.replaceChildren(searchView());
+  else if (S.view === "records") main.replaceChildren(recordsView());
   else if (S.view === "admin") main.replaceChildren(adminView());
   else if (S.view === "audit") main.replaceChildren(auditView());
   else if (S.view === "export") main.replaceChildren(exportView());
@@ -397,7 +399,7 @@ function renderBoard() {
     h("td", {}, h("span", { class: `prio prio-${c.priority}` }, c.priority)),
     h("td", { class: "mono" }, c.call_number),
     h("td", {}, h("span", { class: `badge b-${c.status}` }, c.status)),
-    h("td", {}, discTag(c), " ", c.call_type),
+    h("td", {}, discTag(c), " ", c.caution ? h("span", { class: "caution-mark", title: "Caution on file" }, "⚠ ") : null, c.call_type),
     h("td", {}, [c.location_address || c.location_common || "", c.location_city ? `, ${c.location_city}` : ""]),
     h("td", { class: "mono" }, c.units || (c.status === "PENDING" ? h("span", { class: "error" }, "—") : "")),
     h("td", { class: "mono hide-sm" }, fmtShort(c.received_at)),
@@ -726,12 +728,28 @@ function renderDrawer() {
     h("table", {}, h("tbody", {}, d.prior_at_address.map((p) => h("tr", { class: "click", onclick: () => openCall(p.id) },
       h("td", { class: "mono" }, p.call_number), h("td", { class: "mono" }, fmtShort(p.received_at)), h("td", {}, p.call_type), h("td", {}, p.disposition || "open")))))) : null;
 
+  const cautions = d.cautions || [];
+  const cautionBanner = cautions.length ? h("div", { class: "caution-banner", role: "alert" },
+    h("strong", {}, "⚠ CAUTION ON FILE"),
+    cautions.map((k) => h("div", {},
+      h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal(k.kind, k.id); } }, k.ref), " ", k.description, ": ",
+      h("strong", {}, k.flags.map(label).join(", ")), k.flag_note ? ` — ${k.flag_note}` : "")),
+    h("div", { class: "small-note" }, "Local records only. Confirm stolen/wanted status through NCIC/VCIC.")) : null;
+  const pl = d.place;
+  const placeBlock = can("rms.view") && c.location_address ? h("div", { class: "row", style: "margin-top:6px" },
+    h("span", { class: "muted" }, "Place record:"),
+    pl ? [h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("places", pl.id); } }, `${pl.ref} ${pl.description}`),
+      flagChips(pl.flags), pl.contact ? h("span", { class: "muted" }, `Contact: ${pl.contact}`) : null] :
+      h("span", { class: "muted" }, "none"),
+    can("rms.edit") && !pl ? h("button", { class: "small no-print", onclick: () => act(() => api("POST", `/api/calls/${c.id}/place-link`, { create: true }), "Place record created") }, "Create place record") : null,
+    can("rms.edit") && pl ? h("button", { class: "small no-print", onclick: () => act(() => api("POST", `/api/calls/${c.id}/place-link`, { unlink: true }), "Link removed") }, "remove link") : null) : null;
   const body = h("div", { class: "body" },
     h("div", { class: "print-only" }, h("h2", {}, `${S.me.agency.name} — Call ${c.call_number}`), h("div", {}, `Printed ${fmt(new Date().toISOString())} by ${S.me.user.username}`)),
+    cautionBanner,
     meta,
     h("h3", {}, "Narrative / chronology"), narrBlock,
     h("h3", {}, "Units"), unitsBlock,
-    h("h3", {}, "Call details"), df,
+    h("h3", {}, "Call details"), df, placeBlock,
     alertBlock,
     h("h3", {}, "Persons"), personsBlock,
     h("h3", {}, "Vehicles"), vehiclesBlock,
@@ -743,15 +761,25 @@ function renderDrawer() {
   body.scrollTop = scroll;
 }
 
+function recordCell(kind, it) {
+  if (!can("rms.view")) return null;
+  if (it.record) {
+    return h("td", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal(kind, it.record.id); } }, it.record.ref), " ",
+      flagChips(it.record.flags));
+  }
+  return h("td", { class: "no-print" }, can("rms.edit") ? h("button", { class: "small" + ((it.suggest || []).length ? " primary" : ""), onclick: () => linkModal(kind, it) },
+    (it.suggest || []).length ? `Match? (${it.suggest.length})` : "Link") : "");
+}
 function entityBlock(c, kind, items, cells, headers) {
+  const withRec = can("rms.view");
   const tbl = h("table", {},
-    h("thead", {}, h("tr", {}, headers.map((t) => h("th", {}, t)), h("th", { class: "no-print" }))),
-    h("tbody", {}, items.length ? items.map((it) => h("tr", {}, cells(it).map((v) => h("td", {}, v)),
+    h("thead", {}, h("tr", {}, headers.map((t) => h("th", {}, t)), withRec ? h("th", {}, "Record") : null, h("th", { class: "no-print" }))),
+    h("tbody", {}, items.length ? items.map((it) => h("tr", {}, cells(it).map((v) => h("td", {}, v)), recordCell(kind, it),
       h("td", { class: "no-print" }, can("entity.edit") ? [
         h("button", { class: "small", onclick: () => entityModal(c, kind, it) }, "edit"), " ",
         h("button", { class: "small danger", onclick: () => ask("Remove this record from the call? It stays in the audit history.", { okLabel: "Remove", danger: true })
           .then((ok) => ok && act(() => api("DELETE", `/api/${kind}/${it.id}`), "Removed")) }, "remove")] : null))) :
-      h("tr", {}, h("td", { colspan: headers.length + 1, class: "muted" }, "None."))));
+      h("tr", {}, h("td", { colspan: headers.length + 2, class: "muted" }, "None."))));
   return h("div", {}, tbl, can("entity.edit") ? h("button", { class: "small no-print", style: "margin-top:6px", onclick: () => entityModal(c, kind, null) },
     kind === "persons" ? "+ Add person" : "+ Add vehicle") : null);
 }
@@ -1055,3 +1083,166 @@ window.addEventListener("beforeunload", (e) => {
 });
 
 boot();
+
+// ---------------------------------------------------------------- records (RMS)
+const RMS = {
+  persons: { title: "People", one: "person", prefix: "P", flags: () => S.ref.person_flags || [] },
+  places: { title: "Places", one: "place", prefix: "L", flags: () => S.ref.place_flags || [] },
+  vehicles: { title: "Vehicles", one: "vehicle", prefix: "V", flags: () => S.ref.vehicle_flags || [] },
+};
+function flagChips(flags) {
+  return (flags || []).length ? h("span", { class: "flags" }, flags.map((f) => h("span", { class: "flag" }, label(f)))) : null;
+}
+function recordFields(kind, r) {
+  r = r || {};
+  if (kind === "persons") {
+    return [
+      field("Last name *", "last_name", r.last_name, { required: true, max: 80 }), field("First name", "first_name", r.first_name, { max: 80 }),
+      field("Middle", "middle_name", r.middle_name, { max: 80 }), field("Suffix", "suffix", r.suffix, { max: 10 }),
+      field("Date of birth", "dob", r.dob, { type: "date" }), field("Sex", "sex", r.sex, { options: ["M", "F", "X", "U"] }),
+      field("Race", "race", r.race, { max: 20 }), field("Height", "height", r.height, { max: 10 }), field("Weight", "weight", r.weight, { max: 10 }),
+      field("Hair", "hair", r.hair, { max: 20 }), field("Eyes", "eyes", r.eyes, { max: 20 }),
+      field("Address", "address", r.address, { max: 200, cls: "wide" }), field("City", "city", r.city, { max: 80 }),
+      field("State", "state", r.state, { max: 2 }), field("ZIP", "zip", r.zip, { max: 10 }),
+      field("Phone", "phone", r.phone, { max: 40 }), field("Email", "email", r.email, { max: 120 }),
+      field("Operator license #", "dl_number", r.dl_number, { max: 40 }), field("OLN state", "dl_state", r.dl_state, { max: 2 }),
+      field("Aliases / nicknames", "aliases", r.aliases, { max: 300, cls: "wide" }),
+      field("Scars, marks, tattoos", "marks", r.marks, { max: 500, cls: "full" }),
+    ];
+  }
+  if (kind === "places") {
+    return [
+      field("Address *", "address", r.address, { required: true, max: 200, cls: "wide" }), field("City", "city", r.city, { max: 80 }),
+      field("State", "state", r.state, { max: 2 }), field("ZIP", "zip", r.zip, { max: 10 }),
+      field("Business / common name", "name", r.name, { max: 150, cls: "wide" }),
+      field("Type", "place_type", r.place_type || "OTHER", { options: S.ref.place_types || ["OTHER"], blank: false }),
+      field("Contact / keyholder", "contact_name", r.contact_name, { max: 150 }), field("Contact phone", "contact_phone", r.contact_phone, { max: 40 }),
+    ];
+  }
+  return [
+    field("Plate", "plate", r.plate, { max: 15 }), field("Plate state", "plate_state", r.plate_state, { max: 2 }),
+    field("VIN", "vin", r.vin, { max: 17, cls: "wide" }), field("Year", "year", r.year, { max: 4, inputmode: "numeric" }),
+    field("Make", "make", r.make, { max: 30 }), field("Model", "model", r.model, { max: 40 }), field("Style", "style", r.style, { max: 20 }),
+    field("Color", "color", r.color, { max: 30 }),
+    field("Owner (person record number, e.g. P-12)", "owner_ref", r.owner_person_id ? `P-${r.owner_person_id}` : "", { max: 12 }),
+  ];
+}
+function flagBoxes(kind, current) {
+  const set = new Set((current || "").split(",").filter(Boolean));
+  return h("fieldset", { class: "flagset" }, h("legend", {}, kind === "places" ? "Premise hazards" : "Caution flags"),
+    h("div", { class: "row" }, RMS[kind].flags().map((f) => h("label", { class: "check" },
+      h("input", { type: "checkbox", name: "flg_" + f, checked: set.has(f) }), label(f)))));
+}
+function recordBody(kind, form) {
+  const d = formData(form);
+  const body = {};
+  const flags = [];
+  for (const [k, v] of Object.entries(d)) {
+    if (k.startsWith("flg_")) { if (v) flags.push(k.slice(4)); } else if (k === "owner_ref") {
+      body.owner_person_id = v ? Number(String(v).replace(/[^0-9]/g, "")) || null : null;
+    } else body[k] = v;
+  }
+  body.flags = flags;
+  return body;
+}
+function recordForm(kind, r, onSave, extra) {
+  const err = h("div", { class: "error" });
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      try { await onSave(recordBody(kind, f)); } catch (ex) { err.textContent = ex.message; }
+    },
+  },
+    h("div", { class: "grid" }, recordFields(kind, r)),
+    flagBoxes(kind, r && r.flags),
+    h("div", { class: "grid" }, field(kind === "places" ? "Hazard details" : "Caution details", "flag_note", r && r.flag_note, { max: 500, cls: "full" }),
+      field("Notes", "notes", r && r.notes, { textarea: true, rows: 3, max: 4000, cls: "full" })),
+    h("div", { class: "row", style: "margin-top:10px" }, can("rms.edit") ? h("button", { class: "primary" }, r ? "Save changes" : `Create ${RMS[kind].one} record`) : null,
+      h("button", { type: "button", onclick: closeModal }, "Close"), extra || null, err));
+  if (!can("rms.edit")) for (const el of f.elements) if (el.type !== "button") el.disabled = true;
+  return f;
+}
+async function recordModal(kind, id) {
+  let d;
+  try { d = await api("GET", `/api/rms/${kind}/${id}`); } catch (e) { toast(e.message, true); return; }
+  const r = d.record;
+  const flags = (r.flags || "").split(",").filter(Boolean);
+  const hist = h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Received", "Type", kind === "places" ? "Location" : "Role", "Disp / status"].map((t) => h("th", {}, t)))),
+    h("tbody", {}, d.history.length ? d.history.map((x) => h("tr", { class: "click", onclick: () => { closeModal(); openCall(x.id); } },
+      h("td", { class: "mono" }, x.call_number), h("td", { class: "mono" }, fmtShort(x.received_at)), h("td", {}, discTag(x), " ", x.call_type),
+      h("td", {}, kind === "places" ? (x.location_address || "") : label(x.role || "")), h("td", {}, x.disposition || x.status)))
+      : h("tr", {}, h("td", { colspan: 5, class: "muted" }, "No calls linked yet."))));
+  const toggle = can("rms.edit") ? h("button", { type: "button", class: r.active ? "danger" : "", onclick: () =>
+    ask(r.active ? "Mark this record inactive (for example, a duplicate)? It stays in history and can be reactivated." : "Reactivate this record?", { okLabel: r.active ? "Mark inactive" : "Reactivate" })
+      .then((ok) => ok && act(() => api("PUT", `/api/rms/${kind}/${id}`, { active: !r.active }), "Updated").then(() => recordModal(kind, id))) },
+    r.active ? "Mark inactive" : "Reactivate") : null;
+  const form = recordForm(kind, r, async (body) => {
+    body.version = r.version;
+    await api("PUT", `/api/rms/${kind}/${id}`, body); toast("Record saved"); await refreshAll(); recordModal(kind, id);
+  }, toggle);
+  openModal(h("div", {},
+    h("div", { class: "row" }, h("h2", { style: "margin:0" }, `${d.ref}  ${d.description}`), r.active ? null : h("span", { class: "badge b-CLOSED" }, "INACTIVE")),
+    flags.length ? h("div", { class: "caution-banner", role: "alert" }, h("strong", {}, "⚠ " + flags.map(label).join(", ")), r.flag_note ? ` — ${r.flag_note}` : "") : null,
+    d.owner ? h("div", {}, "Owner: ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("persons", d.owner.id); } }, `${d.owner.ref} ${d.owner.description}`), " ", flagChips(d.owner.flags)) : null,
+    d.vehicles && d.vehicles.length ? h("div", {}, "Vehicles: ", d.vehicles.map((v) => h("span", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("vehicles", v.id); } }, `${v.ref} ${v.description}`), " ", flagChips(v.flags), " "))) : null,
+    h("h3", {}, `Call history (${d.history.length})`), hist,
+    h("h3", {}, "Details"), form));
+}
+function newRecordModal(kind) {
+  openModal(h("div", {}, h("h2", {}, `New ${RMS[kind].one} record`),
+    recordForm(kind, null, async (body) => {
+      const r = await api("POST", `/api/rms/${kind}`, body);
+      toast(`${r.ref} created`); recordModal(kind, r.id);
+    })));
+}
+function linkModal(kind, it) {
+  const results = h("div", {});
+  const pick = (rec) => act(() => api("POST", `/api/${kind}/${it.id}/link`, { rms_id: rec.id }), `Linked to ${rec.ref}`).then(closeModal);
+  const list = (rows, empty) => rows.length ? h("table", {}, h("tbody", {}, rows.map((r) => h("tr", {},
+    h("td", { class: "mono" }, r.ref), h("td", {}, r.description, " ", flagChips(r.flags)),
+    h("td", {}, h("button", { class: "small primary", onclick: () => pick(r) }, "Link"))))))
+    : h("div", { class: "muted" }, empty);
+  const q = h("input", { value: kind === "persons" ? [it.last_name, it.first_name].filter(Boolean).join(" ") : (it.plate || it.vin || ""), "aria-label": "Search records" });
+  const run = async () => {
+    try { const r = await api("GET", `/api/rms/${kind}?q=${encodeURIComponent(q.value)}`); results.replaceChildren(list(r.results, "No records found.")); }
+    catch (e) { toast(e.message, true); }
+  };
+  q.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); run(); } });
+  const who = kind === "persons" ? [it.last_name, it.first_name].filter(Boolean).join(", ") + (it.dob ? ` (DOB ${it.dob})` : "") : [it.plate, it.plate_state, it.make].filter(Boolean).join(" ");
+  openModal(h("div", {},
+    h("h2", {}, `Link ${RMS[kind].one} record — ${who || "unnamed"}`),
+    (it.suggest || []).length ? [h("h3", {}, "Possible matches"), list(it.suggest, "")] : null,
+    h("h3", {}, "Search"), h("div", { class: "row" }, h("div", { class: "grow" }, q), h("button", { onclick: run }, "Search")), results,
+    h("div", { class: "row", style: "margin-top:12px" },
+      h("button", { class: "primary", onclick: () => act(() => api("POST", `/api/${kind}/${it.id}/link`, { create: true }), "New record created and linked").then(closeModal) },
+        `Create new ${RMS[kind].one} record from this entry`),
+      h("button", { onclick: closeModal }, "Cancel"))));
+  if (!(it.suggest || []).length && q.value) run();
+}
+function recordsView() {
+  S.rmsKind = S.rmsKind || "persons";
+  const kind = S.rmsKind;
+  const out = h("div", {});
+  const q = h("input", { name: "q", placeholder: kind === "persons" ? "Name, alias, license # or phone" : kind === "places" ? "Address, business or contact name" : "Plate, VIN, make, model or color", "aria-label": "Search" });
+  const flagged = h("input", { type: "checkbox", name: "flagged" });
+  const run = async (e) => {
+    if (e) e.preventDefault();
+    const qs = new URLSearchParams({ q: q.value, ...(flagged.checked ? { flagged: "1" } : {}) }).toString();
+    try {
+      const r = await api("GET", `/api/rms/${kind}?${qs}`);
+      out.replaceChildren(h("div", { class: "muted", style: "margin:8px 0" }, `${r.results.length} record(s)${r.results.length >= 100 ? " — showing the first 100, narrow your search" : ""}`),
+        h("table", {}, h("thead", {}, h("tr", {}, ["Record", "Description", "Flags"].map((t) => h("th", {}, t)))),
+          h("tbody", {}, r.results.map((x) => h("tr", { class: "click", onclick: () => recordModal(kind, x.id) },
+            h("td", { class: "mono" }, x.ref), h("td", {}, x.description), h("td", {}, flagChips(x.flags)))))));
+    } catch (ex) { toast(ex.message, true); }
+  };
+  const tabs = h("div", { class: "row", style: "margin-bottom:10px" }, Object.entries(RMS).map(([k, v]) =>
+    h("button", { class: S.rmsKind === k ? "primary" : "", onclick: () => { S.rmsKind = k; renderView(); } }, v.title)),
+    h("span", { class: "grow" }),
+    can("rms.edit") ? h("button", { onclick: () => newRecordModal(kind) }, `+ New ${RMS[kind].one} record`) : null);
+  const form = h("form", { onsubmit: run, class: "row" }, h("div", { class: "grow" }, q),
+    h("label", { class: "check" }, flagged, kind === "places" ? "Only places with hazards" : "Only flagged"),
+    h("button", { class: "primary" }, "Search"));
+  setTimeout(() => { q.focus(); run(); }, 0);
+  return h("div", { class: "view" }, h("h2", {}, "Records"), tabs, form, out);
+}

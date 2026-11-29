@@ -60,6 +60,8 @@ def load_call(c, call_id):
         "persons": rows_to_list(c.execute("SELECT * FROM call_persons WHERE call_id=? ORDER BY id", (call_id,))),
         "vehicles": rows_to_list(c.execute("SELECT * FROM call_vehicles WHERE call_id=? ORDER BY id", (call_id,))),
     }
+    from .rms import call_cautions
+    rel["cautions"] = call_cautions(c, call_id)
     return call | rel
 
 
@@ -82,6 +84,12 @@ def render_text(rec, agency):
     for k, lbl in (("location_cross", "Cross st"), ("location_common", "Place"), ("location_notes", "Notes")):
         if rec[k]:
             w(f"  {lbl:<9} : {rec[k]}")
+    if rec.get("cautions"):
+        w("")
+        w("CAUTIONS ON FILE (verify through NCIC/VCIC where applicable)")
+        for k in rec["cautions"]:
+            w(f"  [{k['ref']}] {k['description']}: {', '.join(f.replace('_', ' ') for f in k['flags'])}"
+              + (f" - {k['flag_note']}" if k.get("flag_note") else ""))
     w("")
     w("CALLER")
     w(f"  Name      : {rec['caller_name'] or ''}")

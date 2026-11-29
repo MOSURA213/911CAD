@@ -219,6 +219,95 @@ CREATE TABLE IF NOT EXISTS call_vehicles (
 CREATE INDEX IF NOT EXISTS idx_veh_call ON call_vehicles(call_id);
 CREATE INDEX IF NOT EXISTS idx_veh_plate ON call_vehicles(plate);
 
+-- Records management: master records for people, places and vehicles.
+CREATE TABLE IF NOT EXISTS rms_persons (
+    id          INTEGER PRIMARY KEY,
+    agency_id   INTEGER NOT NULL REFERENCES agencies(id),
+    last_name   TEXT NOT NULL,
+    first_name  TEXT,
+    middle_name TEXT,
+    suffix      TEXT,
+    dob         TEXT,
+    sex         TEXT,
+    race        TEXT,
+    height      TEXT,
+    weight      TEXT,
+    hair        TEXT,
+    eyes        TEXT,
+    address     TEXT,
+    city        TEXT,
+    state       TEXT,
+    zip         TEXT,
+    phone       TEXT,
+    email       TEXT,
+    dl_number   TEXT,
+    dl_state    TEXT,
+    aliases     TEXT,
+    marks       TEXT,
+    flags       TEXT NOT NULL DEFAULT '',
+    flag_note   TEXT,
+    notes       TEXT,
+    active      INTEGER NOT NULL DEFAULT 1,
+    created_at  TEXT NOT NULL,
+    created_by  INTEGER REFERENCES users(id),
+    updated_at  TEXT NOT NULL,
+    updated_by  INTEGER REFERENCES users(id),
+    version     INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_rms_persons_name ON rms_persons(agency_id, last_name, first_name);
+CREATE INDEX IF NOT EXISTS idx_rms_persons_dob ON rms_persons(dob);
+CREATE INDEX IF NOT EXISTS idx_rms_persons_dl ON rms_persons(dl_number);
+
+CREATE TABLE IF NOT EXISTS rms_places (
+    id            INTEGER PRIMARY KEY,
+    agency_id     INTEGER NOT NULL REFERENCES agencies(id),
+    name          TEXT,
+    address       TEXT NOT NULL,
+    address_key   TEXT NOT NULL,
+    city          TEXT,
+    state         TEXT,
+    zip           TEXT,
+    place_type    TEXT NOT NULL DEFAULT 'OTHER',
+    contact_name  TEXT,
+    contact_phone TEXT,
+    flags         TEXT NOT NULL DEFAULT '',
+    flag_note     TEXT,
+    notes         TEXT,
+    active        INTEGER NOT NULL DEFAULT 1,
+    created_at    TEXT NOT NULL,
+    created_by    INTEGER REFERENCES users(id),
+    updated_at    TEXT NOT NULL,
+    updated_by    INTEGER REFERENCES users(id),
+    version       INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_rms_places_key ON rms_places(agency_id, address_key);
+
+CREATE TABLE IF NOT EXISTS rms_vehicles (
+    id              INTEGER PRIMARY KEY,
+    agency_id       INTEGER NOT NULL REFERENCES agencies(id),
+    plate           TEXT,
+    plate_state     TEXT,
+    plate_key       TEXT,
+    vin             TEXT,
+    year            TEXT,
+    make            TEXT,
+    model           TEXT,
+    style           TEXT,
+    color           TEXT,
+    owner_person_id INTEGER REFERENCES rms_persons(id),
+    flags           TEXT NOT NULL DEFAULT '',
+    flag_note       TEXT,
+    notes           TEXT,
+    active          INTEGER NOT NULL DEFAULT 1,
+    created_at      TEXT NOT NULL,
+    created_by      INTEGER REFERENCES users(id),
+    updated_at      TEXT NOT NULL,
+    updated_by      INTEGER REFERENCES users(id),
+    version         INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_rms_vehicles_plate ON rms_vehicles(agency_id, plate_key);
+CREATE INDEX IF NOT EXISTS idx_rms_vehicles_vin ON rms_vehicles(vin);
+
 -- Outbox for Active911 (and similar) alert emails; sent by a background worker with retries.
 CREATE TABLE IF NOT EXISTS alerts (
     id          INTEGER PRIMARY KEY,
@@ -366,6 +455,18 @@ class Database:
         add("calls", "destination", "TEXT")
         add("call_units", "at_hospital_at", "TEXT")
         c.execute("CREATE INDEX IF NOT EXISTS idx_calls_discipline ON calls(discipline)")
+        # Records management links
+        add("calls", "location_key", "TEXT")
+        add("calls", "rms_place_id", "INTEGER")
+        add("call_persons", "rms_person_id", "INTEGER")
+        add("call_vehicles", "rms_vehicle_id", "INTEGER")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_calls_location_key ON calls(location_key)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_cp_rms ON call_persons(rms_person_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_cv_rms ON call_vehicles(rms_vehicle_id)")
+        from .util import address_key
+        for cid, addr in c.execute("SELECT id, location_address FROM calls WHERE location_key IS NULL"
+                                   " AND location_address IS NOT NULL").fetchall():
+            c.execute("UPDATE calls SET location_key=? WHERE id=?", (address_key(addr), cid))
 
     def seq(self):
         return int(self.conn().execute("SELECT value FROM meta WHERE key='seq'").fetchone()[0])

@@ -44,20 +44,30 @@ DAY ONE (about an hour)
      officer     for MDTs and field crews (police, fire, EMS): own unit
                  status, notes, persons/vehicles, case #s
      supervisor  dispatcher + reopen calls, audit log, exports
-     records     read-only, search, export
+     records     records clerks: create/edit people, place and vehicle
+                 records; view calls, search, export
      admin       everything, including users and units
    Give each a temporary password (12+ characters, mixing letters, numbers
    and symbols) IN PERSON. They must change it and set up two-factor at
    first sign-in.
 
-5. PRACTICE CALL. Create a call, dispatch a unit, add a note, then close it
+5. RECORDS (Records tab). Enter the places your officers and crews should
+   know about before they arrive: addresses with dangerous dogs, weapons,
+   oxygen in use, Knox boxes, keyholder contacts. Any call at that address
+   then shows a red CAUTION banner automatically. Add people and vehicles
+   as they come up; dispatchers and officers can also create a record
+   straight from a call ("Link" next to a person or vehicle).
+   Caution flags are LOCAL information only - always confirm stolen /
+   wanted / order status through NCIC/VCIC before acting on it.
+
+6. PRACTICE CALL. Create a call, dispatch a unit, add a note, then close it
    with disposition CANCELLED and the note "TEST - training".
    Calls can never be deleted, so always mark test calls clearly.
    Then check:
      - Export tab: the I: drive archive shows no errors
      - the call's PDF appears in the I: drive folder within a minute
 
-6. BRIEF DISPATCHERS (5 minutes)
+7. BRIEF DISPATCHERS (5 minutes)
      - F2 = new call. Open a call, then use the unit buttons
        (DISP / ENR / ONS / TRN / AVL) on the unit cards.
        Ambulances also have HOSP (at hospital); fire and EMS units have
@@ -92,6 +102,9 @@ Weekly          Audit tab: should say "Audit chain verified". Look over
                 failed sign-ins, ACCESS_DENIED, EXPORT and CALL_REOPEN.
                 Export tab: confirm the I: drive copy shows no errors.
 Monthly         Review the user list; remove anyone who no longer needs it.
+                Review flagged records (Records tab > "Only flagged"): remove
+                cautions that are out of date (expired orders, people who moved).
+                Duplicates: open the extra record and "Mark inactive".
 When Valcour returns
                 Export tab > Download export (.zip) and give it to the
                 Valcour team (see docs\DATA_MIGRATION.md). The export

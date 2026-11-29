@@ -14,13 +14,13 @@
   const ago = (min) => iso(new Date(Date.now() - min * 60000));
   const yy = String(new Date().getFullYear()).slice(2);
 
-  const BASE = ["view", "call.create", "call.edit", "call.close", "narrative", "unit.status.any", "unit.crew", "entity.edit", "time.edit", "alert.send"];
+  const BASE = ["view", "call.create", "call.edit", "call.close", "narrative", "unit.status.any", "unit.crew", "entity.edit", "time.edit", "alert.send", "rms.view", "rms.edit"];
   const PERMS = {
     admin: [...BASE, "call.reopen", "unit.manage", "export", "audit", "admin"],
     supervisor: [...BASE, "call.reopen", "unit.manage", "export", "audit"],
     dispatcher: BASE,
-    officer: ["view", "call.create", "narrative", "unit.status.own", "entity.edit"],
-    records: ["view", "export"],
+    officer: ["view", "call.create", "narrative", "unit.status.own", "entity.edit", "rms.view", "rms.edit"],
+    records: ["view", "export", "rms.view", "rms.edit"],
   };
   const REF = {
     call_types: [
@@ -50,13 +50,17 @@
     unit_type_discipline: { PATROL: "POLICE", SUPERVISOR: "POLICE", DETECTIVE: "POLICE", K9: "POLICE", TRAFFIC: "POLICE", ENGINE: "FIRE", LADDER: "FIRE", TANKER: "FIRE", RESCUE: "FIRE", FIRE_CHIEF: "FIRE", AMBULANCE_ALS: "EMS", AMBULANCE_BLS: "EMS", EMS_SUPERVISOR: "EMS", OTHER: "POLICE" },
     disciplines: ["POLICE", "FIRE", "EMS"],
     active911: { enabled: true, disciplines: ["FIRE", "EMS"] },
+    person_flags: ["ARMED", "VIOLENT", "OFFICER_SAFETY", "MENTAL_HEALTH", "SUICIDE_RISK", "MEDICAL", "PROTECTION_ORDER", "TRESPASS_NOTICE", "ESCAPE_RISK", "DO_NOT_CONTACT_ALONE", "OTHER"],
+    place_flags: ["DOG", "WEAPONS", "VIOLENT_OCCUPANT", "OXYGEN_IN_USE", "HAZMAT", "KNOX_BOX", "ALARM_SYSTEM", "ACCESS_ISSUE", "VACANT", "NO_TRESPASS", "OTHER"],
+    vehicle_flags: ["STOLEN", "WANTED", "OFFICER_SAFETY", "IMPOUNDED", "OTHER"],
+    place_types: ["RESIDENCE", "BUSINESS", "SCHOOL", "GOVERNMENT", "MEDICAL", "PUBLIC_SPACE", "INTERSECTION", "OTHER"],
     person_roles: ["COMPLAINANT", "CALLER", "VICTIM", "SUSPECT", "WITNESS", "ARRESTEE", "DRIVER", "PASSENGER", "OWNER", "SUBJECT", "MISSING", "PATIENT", "OTHER"],
     vehicle_roles: ["INVOLVED", "SUSPECT", "VICTIM", "TOWED", "STOLEN", "RECOVERED", "ABANDONED", "OTHER"],
     roles: ["admin", "supervisor", "dispatcher", "officer", "records"],
   };
 
   // ------------------------------------------------------------------ state
-  const db = { seq: 1, users: [], units: [], calls: [], narrative: [], callUnits: [], persons: [], vehicles: [], usl: [], audit: [], alerts: [], counters: { call: 0, case: 0 }, ids: {} };
+  const db = { seq: 1, users: [], units: [], calls: [], narrative: [], callUnits: [], persons: [], vehicles: [], usl: [], audit: [], alerts: [], rms: { persons: [], places: [], vehicles: [] }, counters: { call: 0, case: 0 }, ids: {} };
   const nextId = (t) => (db.ids[t] = (db.ids[t] || 0) + 1);
   let session = null;
 
@@ -171,11 +175,13 @@
       created_by: sysUser().id, created_at: at, updated_at: at, version: 1 };
     for (const f of CALL_FIELDS) c[f] = clean(b[f]);
     c.discipline = b.discipline || type.discipline;
+    c.rms_place_id = null;
     c.patient_count = b.patient_count === "" || b.patient_count == null ? null : Number(b.patient_count);
     db.calls.push(c);
     narr(c.id, `Call created: ${c.call_type} P${c.priority}${received !== at ? ` (back-entered, received ${received})` : ""}`, "SYSTEM", received);
     if (clean(b.narrative)) narr(c.id, clean(b.narrative), "NOTE", received);
     audit("CALL_CREATE", "call", c.id, { call_number: c.call_number });
+    if (c.location_address) autoPlace(c);
     for (const uid of b.assign_units || []) setStatus(getUnit(Number(uid)), "DISPATCHED", c.id, null, at);
     flushPages();
     return c;
@@ -188,6 +194,66 @@
     narr(c.id, `Call closed. Disposition: ${disp}`, "SYSTEM", at);
     touch(c);
   }
+
+  // ------------------------------------------------------------------ records (RMS)
+  const AW = { STREET: "ST", AVENUE: "AVE", AV: "AVE", ROAD: "RD", DRIVE: "DR", LANE: "LN", COURT: "CT", PLACE: "PL", SQUARE: "SQ", NORTH: "N", SOUTH: "S", EAST: "E", WEST: "W", APARTMENT: "APT" };
+  const akey = (a) => a ? String(a).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean).map((w) => AW[w] || w).join(" ") || null : null;
+  const pkey = (p) => p ? String(p).toUpperCase().replace(/[^A-Z0-9]/g, "") || null : null;
+  const PFX = { persons: "P", places: "L", vehicles: "V" };
+  const RFIELDS = {
+    persons: ["last_name", "first_name", "middle_name", "suffix", "dob", "sex", "race", "height", "weight", "hair", "eyes", "address", "city", "state", "zip", "phone", "email", "dl_number", "dl_state", "aliases", "marks", "flag_note", "notes"],
+    places: ["name", "address", "city", "state", "zip", "place_type", "contact_name", "contact_phone", "flag_note", "notes"],
+    vehicles: ["plate", "plate_state", "vin", "year", "make", "model", "style", "color", "flag_note", "notes"],
+  };
+  function rdesc(kind, r) {
+    if (kind === "persons") return [r.last_name, [r.first_name, r.middle_name].filter(Boolean).join(" ")].filter(Boolean).join(", ") + (r.dob ? ` (DOB ${r.dob})` : "");
+    if (kind === "places") return [r.name, [r.address, r.city].filter(Boolean).join(", ")].filter(Boolean).join(" - ");
+    return [r.plate || "no plate", r.plate_state, r.year, r.color, r.make, r.model].filter(Boolean).join(" ");
+  }
+  const rsum = (kind, r) => ({ id: r.id, ref: `${PFX[kind]}-${r.id}`, description: rdesc(kind, r), flags: (r.flags || "").split(",").filter(Boolean), flag_note: r.flag_note || null, active: r.active });
+  const rget = (kind, id) => { const r = db.rms[kind].find((x) => x.id === id); if (!r) throw new E(404, "Record not found."); return r; };
+  function rput(kind, r, b) {
+    for (const f of RFIELDS[kind]) if (f in b) r[f] = clean(b[f], ["state", "dl_state", "plate", "plate_state", "vin", "sex", "dl_number", "place_type"].includes(f));
+    if ("flags" in b) r.flags = (b.flags || []).join(",");
+    if ("owner_person_id" in b) r.owner_person_id = b.owner_person_id || null;
+    if ("active" in b) r.active = b.active ? 1 : 0;
+    if (kind === "places") r.address_key = akey(r.address);
+    if (kind === "vehicles") r.plate_key = pkey(r.plate);
+    r.version = (r.version || 0) + 1;
+  }
+  function rnew(kind, b) {
+    if (kind === "persons" && !clean(b.last_name)) throw new E(400, "'last_name' is required.");
+    if (kind === "places" && !clean(b.address)) throw new E(400, "'address' is required.");
+    if (kind === "vehicles" && !clean(b.plate) && !clean(b.vin)) throw new E(400, "Enter a plate or a VIN.");
+    if (b.dob && !/^\d{4}-\d{2}-\d{2}$/.test(b.dob)) throw new E(400, "Date of birth must be YYYY-MM-DD.");
+    if (kind === "places" && db.rms.places.some((p) => p.active && p.address_key === akey(b.address))) throw new E(409, "A place record already exists for this address.");
+    const r = { id: nextId("rms_" + kind), flags: "", active: 1, version: 0 };
+    rput(kind, r, b); db.rms[kind].push(r); return r;
+  }
+  const cautionText = (kind, r) => r.flags ? `CAUTION on file for ${{ persons: "person", places: "premises", vehicles: "vehicle" }[kind]} ${rdesc(kind, r)}: ${r.flags.split(",").map((f) => f.replace(/_/g, " ")).join(", ")}${r.flag_note ? " - " + r.flag_note : ""}` : null;
+  function autoPlace(c) {
+    c.location_key = akey(c.location_address);
+    const r = c.location_key && db.rms.places.find((p) => p.active && p.address_key === c.location_key);
+    if (!r || c.rms_place_id === r.id) return;
+    c.rms_place_id = r.id;
+    narr(c.id, `Address matches place record L-${r.id}: ${rdesc("places", r)}`, "SYSTEM");
+    const w = cautionText("places", r); if (w) narr(c.id, w, "SYSTEM");
+  }
+  function callCautions(c) {
+    const out = [];
+    const add = (kind, r) => { if (r && r.flags && !out.some((x) => x.kind === kind && x.id === r.id)) out.push({ ...rsum(kind, r), kind }); };
+    if (c.rms_place_id) add("places", db.rms.places.find((p) => p.id === c.rms_place_id));
+    db.persons.filter((p) => p.call_id === c.id && !p.deleted && p.rms_person_id).forEach((p) => add("persons", db.rms.persons.find((r) => r.id === p.rms_person_id)));
+    db.vehicles.filter((v) => v.call_id === c.id && !v.deleted && v.rms_vehicle_id).forEach((v) => add("vehicles", db.rms.vehicles.find((r) => r.id === v.rms_vehicle_id)));
+    return out;
+  }
+  // sample records
+  rnew("places", { address: "221 Hill St", city: "Demo Town", place_type: "RESIDENCE", contact_name: "Morgan Price (daughter)", contact_phone: "555-0110", flags: ["OXYGEN_IN_USE"], flag_note: "Resident on home oxygen - no open flame" });
+  rnew("places", { address: "40 Elm Street", city: "Demo Town", name: "Elm St Apartments", place_type: "RESIDENCE", contact_name: "Building manager", contact_phone: "555-0177", flags: ["DOG"], flag_note: "Large dog in unit 2, usually crated" });
+  rnew("places", { address: "100 Main St", city: "Demo Town", name: "Demo Town Elementary School", place_type: "SCHOOL", contact_name: "Principal / keyholder", contact_phone: "555-0150", flags: ["KNOX_BOX"], flag_note: "Knox box at main entrance; FACP in east lobby" });
+  rnew("persons", { last_name: "Pike", first_name: "Jordan", dob: "1984-03-09", address: "40 Elm St Apt 1", city: "Demo Town", state: "VT", phone: "555-0142" });
+  rnew("persons", { last_name: "Example", first_name: "Riley", dob: "1991-11-20", sex: "M", height: "5'11", weight: "190", hair: "BRO", eyes: "BLU", aliases: "Ry", flags: ["VIOLENT", "PROTECTION_ORDER"], flag_note: "Relief-from-abuse order protects former partner at 40 Elm St Apt 2" });
+  rnew("vehicles", { plate: "DMO123", plate_state: "VT", year: "2016", make: "Subaru", model: "Outback", color: "Gray" });
 
   // ------------------------------------------------------------------ seed realistic sample activity
   (function seed() {
@@ -208,8 +274,8 @@
     fake(14, (t) => { const c = createCall({ call_type: "MVA", priority: 2, location_address: "Main St & State St", location_city: "Demo Town", source: "911", caller_name: "Casey Moore", caller_phone: "555-0187", narrative: "Two vehicles, no injuries reported, partially blocking the eastbound lane." }, t);
       setStatus(unit("P1"), "DISPATCHED", c.id, null, t); setStatus(unit("P1"), "ENROUTE", c.id, null, iso(old(13))); setStatus(unit("P1"), "ONSCENE", c.id, null, iso(old(8)));
       narr(c.id, "P1: both drivers out and uninjured. Requesting tow for one vehicle.", "NOTE", iso(old(6)));
-      db.vehicles.push({ id: nextId("veh"), call_id: c.id, role: "INVOLVED", plate: "DMO123", plate_state: "VT", year: "2016", make: "Subaru", model: "Outback", style: "SW", color: "Gray", vin: null, notes: "Front-end damage", created_at: t, updated_at: t, deleted: 0 });
-      db.persons.push({ id: nextId("per"), call_id: c.id, role: "DRIVER", last_name: "Moore", first_name: "Casey", middle_name: null, suffix: null, dob: "1990-05-02", sex: "F", race: null, address: "8 Pine Ln", city: "Demo Town", state: "VT", zip: null, phone: "555-0187", dl_number: null, dl_state: null, height: null, weight: null, notes: null, created_at: t, updated_at: t, deleted: 0 });
+      db.vehicles.push({ id: nextId("vehicles"), call_id: c.id, role: "INVOLVED", plate: "DMO123", plate_state: "VT", year: "2016", make: "Subaru", model: "Outback", style: "SW", color: "Gray", vin: null, notes: "Front-end damage", created_at: t, updated_at: t, deleted: 0 });
+      db.persons.push({ id: nextId("persons"), call_id: c.id, role: "DRIVER", last_name: "Moore", first_name: "Casey", middle_name: null, suffix: null, dob: "1990-05-02", sex: "F", race: null, address: "8 Pine Ln", city: "Demo Town", state: "VT", zip: null, phone: "555-0187", dl_number: null, dl_state: null, height: null, weight: null, notes: null, created_at: t, updated_at: t, deleted: 0 });
       c.case_number = fmtCase(++db.counters.case); narr(c.id, `Case number assigned: ${c.case_number}`, "SYSTEM", iso(old(5))); });
     fake(6, (t) => { const c = createCall({ call_type: "WELFARE", location_address: "221 Hill St", location_city: "Demo Town", caller_name: "Morgan Price", caller_phone: "555-0110", narrative: "Daughter has not heard from 81-year-old mother since yesterday. Lives alone." }, t);
       setStatus(unit("S1"), "DISPATCHED", c.id, null, iso(old(4))); setStatus(unit("S1"), "ENROUTE", c.id, null, iso(old(3))); });
@@ -249,7 +315,7 @@
     const cutoff = Date.now() - 12 * 3600000;
     const order = { PENDING: 0, ACTIVE: 1, CLOSED: 2 };
     const calls = db.calls.filter((c) => c.status !== "CLOSED" || new Date(c.closed_at) >= cutoff)
-      .map((c) => ({ ...c, units: db.callUnits.filter((x) => x.call_id === c.id && !x.cleared_at).map((x) => x.unit_code).join(" ") || null }))
+      .map((c) => ({ ...c, caution: callCautions(c).length ? 1 : 0, units: db.callUnits.filter((x) => x.call_id === c.id && !x.cleared_at).map((x) => x.unit_code).join(" ") || null }))
       .sort((a, b2) => order[a.status] - order[b2.status] || (a.status === "CLOSED" ? 0 : a.priority - b2.priority) || (a.received_at < b2.received_at ? 1 : -1));
     const units = db.units.filter((u) => u.active).map((u) => {
       const c = u.current_call_id ? getCall(u.current_call_id) : null;
@@ -287,8 +353,18 @@
       call: { ...c },
       narrative: db.narrative.filter((n) => n.call_id === id).sort((a, b2) => (a.at < b2.at ? -1 : a.at > b2.at ? 1 : a.id - b2.id)),
       units: db.callUnits.filter((x) => x.call_id === id),
-      persons: db.persons.filter((p) => p.call_id === id && !p.deleted),
-      vehicles: db.vehicles.filter((v) => v.call_id === id && !v.deleted),
+      persons: db.persons.filter((p) => p.call_id === id && !p.deleted).map((p) => {
+        if (p.rms_person_id) return { ...p, record: rsum("persons", rget("persons", p.rms_person_id)) };
+        const sug = p.last_name ? db.rms.persons.filter((r) => r.active && r.last_name.toLowerCase() === p.last_name.toLowerCase() && (!p.dob || !r.dob || r.dob === p.dob)) : [];
+        return { ...p, suggest: sug.slice(0, 3).map((r) => rsum("persons", r)) };
+      }),
+      vehicles: db.vehicles.filter((v) => v.call_id === id && !v.deleted).map((v) => {
+        if (v.rms_vehicle_id) return { ...v, record: rsum("vehicles", rget("vehicles", v.rms_vehicle_id)) };
+        const k = pkey(v.plate);
+        return { ...v, suggest: db.rms.vehicles.filter((r) => r.active && ((k && r.plate_key === k) || (v.vin && r.vin === v.vin))).slice(0, 3).map((r) => rsum("vehicles", r)) };
+      }),
+      place: c.rms_place_id ? (() => { const r = rget("places", c.rms_place_id); return { ...rsum("places", r), contact: [r.contact_name, r.contact_phone].filter(Boolean).join(" "), notes: r.notes }; })() : null,
+      cautions: callCautions(c),
       alerts: db.alerts.filter((a) => a.call_id === id),
       prior_at_address: c.location_address ? db.calls.filter((x) => x.id !== id && (x.location_address || "").toLowerCase() === c.location_address.toLowerCase())
         .map(({ id: pid, call_number, received_at, call_type, disposition }) => ({ id: pid, call_number, received_at, call_type, disposition })) : [],
@@ -307,6 +383,7 @@
       const v = f === "priority" ? Number(b[f]) : clean(b[f], f === "call_type");
       if (v !== c[f] && !(v === null && !c[f])) { if (["call_type", "priority", "location_address"].includes(f)) changes.push(`${f.replace("location_", "")}: ${c[f] || "—"} → ${v || "—"}`); c[f] = v; }
     }
+    if ("location_address" in b && akey(b.location_address) !== c.location_key) { c.rms_place_id = null; autoPlace(c); }
     if (b.received_at && b.received_at !== c.received_at) { changes.push(`received_at: ${c.received_at} → ${b.received_at}`); c.received_at = b.received_at; }
     if (changes.length) narr(id, "Changed " + changes.join("; "), "SYSTEM");
     touch(c); bump(); audit("CALL_UPDATE", "call", id);
@@ -451,6 +528,67 @@
   });
   R("GET", "/api/alerts/status", () => ({ enabled: true, disciplines: REF.active911.disciplines, sent: db.alerts.length, pending: 0, failed: 0,
     last_sent: db.alerts.length ? db.alerts[db.alerts.length - 1].sent_at : null, last_error: null }));
+  for (const kind of ["persons", "places", "vehicles"]) {
+    R("GET", `/api/rms/${kind}`, (b, q) => {
+      need("rms.view");
+      const toks = (q.q || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
+      const hay = (r) => [rdesc(kind, r), r.aliases, r.dl_number, r.phone, r.vin, r.contact_name, r.address_key, r.plate_key].filter(Boolean).join(" ").toLowerCase();
+      const rows = db.rms[kind].filter((r) => (q.include_inactive === "1" || r.active) && (q.flagged !== "1" || r.flags)
+        && toks.every((t) => hay(r).includes(t) || (kind === "places" && (r.address_key || "").includes((akey(t) || "").toLowerCase().toUpperCase())) || (kind === "vehicles" && (r.plate_key || "").includes(pkey(t) || "~"))));
+      audit("RMS_SEARCH", "rms_" + kind, null, { q: q.q, results: rows.length });
+      return { results: rows.slice(0, 100).map((r) => rsum(kind, r)) };
+    });
+    R("POST", `/api/rms/${kind}`, (b) => { need("rms.edit"); const r = rnew(kind, b); audit("RMS_CREATE", "rms_" + kind, r.id); bump(); return { id: r.id, ref: `${PFX[kind]}-${r.id}` }; });
+    R("GET", `/api/rms/${kind}/(\\d+)`, (b, q, id) => {
+      need("rms.view");
+      const r = rget(kind, id);
+      const callOf = (cid, role) => { const c = getCall(cid); return { id: c.id, call_number: c.call_number, received_at: c.received_at, call_type: c.call_type, discipline: c.discipline, disposition: c.disposition, status: c.status, location_address: c.location_address, role }; };
+      let history;
+      if (kind === "persons") history = db.persons.filter((p) => p.rms_person_id === id && !p.deleted).map((p) => callOf(p.call_id, p.role));
+      else if (kind === "vehicles") history = db.vehicles.filter((v) => v.rms_vehicle_id === id && !v.deleted).map((v) => callOf(v.call_id, v.role));
+      else history = db.calls.filter((c) => c.rms_place_id === id || c.location_key === r.address_key).map((c) => callOf(c.id, null));
+      history.sort((a, b2) => (a.received_at < b2.received_at ? 1 : -1));
+      audit("RMS_VIEW", "rms_" + kind, id);
+      return { record: { ...r }, ref: `${PFX[kind]}-${id}`, description: rdesc(kind, r), history,
+        vehicles: kind === "persons" ? db.rms.vehicles.filter((v) => v.owner_person_id === id).map((v) => rsum("vehicles", v)) : undefined,
+        owner: kind === "vehicles" && r.owner_person_id ? rsum("persons", rget("persons", r.owner_person_id)) : undefined };
+    });
+    R("PUT", `/api/rms/${kind}/(\\d+)`, (b, q, id) => {
+      need("rms.edit");
+      const r = rget(kind, id);
+      if (b.version != null && Number(b.version) !== r.version) throw new E(409, "This record was changed by someone else. Reload and try again.");
+      if (b.owner_person_id) rget("persons", Number(b.owner_person_id));
+      rput(kind, r, b); audit("RMS_UPDATE", "rms_" + kind, id); bump(); return { ok: true, version: r.version };
+    });
+  }
+  const linkEntity = (kind, list, col) => (b, q, id) => {
+    need("rms.edit");
+    const e = list().find((x) => x.id === id && !x.deleted); if (!e) throw new E(404, "Not found.");
+    const one = kind === "persons" ? "Person" : "Vehicle";
+    if (b.unlink) { e[col] = null; narr(e.call_id, `${one} record link removed`, "SYSTEM"); }
+    else {
+      const r = b.create ? rnew(kind, Object.fromEntries(RFIELDS[kind].filter((f) => e[f]).map((f) => [f, e[f]]))) : rget(kind, Number(b.rms_id));
+      e[col] = r.id;
+      narr(e.call_id, `${one} linked to record ${PFX[kind]}-${r.id}: ${rdesc(kind, r)}`, "SYSTEM");
+      const w = cautionText(kind, r); if (w) narr(e.call_id, w, "SYSTEM");
+    }
+    touch(getCall(e.call_id)); bump(); return { ok: true };
+  };
+  R("POST", "/api/persons/(\\d+)/link", linkEntity("persons", () => db.persons, "rms_person_id"));
+  R("POST", "/api/vehicles/(\\d+)/link", linkEntity("vehicles", () => db.vehicles, "rms_vehicle_id"));
+  R("POST", "/api/calls/(\\d+)/place-link", (b, q, id) => {
+    need("rms.edit");
+    const c = getCall(id);
+    if (b.unlink) { c.rms_place_id = null; narr(id, "Place record link removed", "SYSTEM"); }
+    else {
+      const r = b.create ? (db.rms.places.find((p) => p.active && p.address_key === akey(c.location_address)) || rnew("places", { address: c.location_address, city: c.location_city, name: c.location_common }))
+        : rget("places", Number(b.rms_id));
+      c.rms_place_id = r.id;
+      narr(id, `Location linked to place record L-${r.id}: ${rdesc("places", r)}`, "SYSTEM");
+      const w = cautionText("places", r); if (w) narr(id, w, "SYSTEM");
+    }
+    touch(c); bump(); return { ok: true };
+  });
   R("GET", "/api/archive/status", () => ({ enabled: true, dir: "I:\\CAD\\Calls (simulated in demo)", last_ok: iso(), last_error: null,
     written_total: db.calls.length * 2, calls_total: db.calls.length, calls_not_yet_archived: 0 }));
   R("POST", "/api/archive/run", () => ({ ok: true }));

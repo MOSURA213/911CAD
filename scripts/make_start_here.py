@@ -81,7 +81,7 @@ def table(rows, widths, header=True):
 
 class Diagram(Flowable):
     """How CapitalCAD fits together: one server, everyone connects with a browser, copies go out."""
-    W, H = 6.9 * inch, 2.55 * inch
+    W, H = 6.9 * inch, 2.3 * inch
 
     def wrap(self, aw, ah):
         return self.W, self.H
@@ -177,7 +177,7 @@ def build(out):
     doc = SimpleDocTemplate(out, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch,
                             topMargin=0.85 * inch, bottomMargin=0.8 * inch, title="CapitalCAD - Start Here",
                             author="CapitalCAD", subject="Plain-language guide")
-    s = [Spacer(1, 0.95 * inch)]
+    s = [Spacer(1, 0.85 * inch)]
 
     # ---- 1. What it is
     s += [P("What is CapitalCAD?", h1),
@@ -192,10 +192,10 @@ def build(out):
         "times saved automatically.",
         "<b>Handles Police, Fire and EMS</b>, and can page Fire and EMS crews' phones through <b>Active911</b> "
         "when they're dispatched.",
+        "<b>Keeps records of people, places and vehicles</b>, with every call they were part of. Cautions on file, "
+        "like a protection order or a dangerous dog at an address, pop up in red on the call automatically.",
         "<b>Keeps paperwork for you</b>: a PDF of every call and a daily call log are saved to the I: drive "
         "automatically.",
-        "<b>Protects the records</b>: everyone has their own sign-in with a phone code, and every action is "
-        "recorded.",
     ])
 
     # ---- 2. Try it
@@ -215,8 +215,8 @@ def build(out):
         "<b>Create call</b>.",
         "On the right-hand unit list, click <b>ENR</b> (en route), <b>ONS</b> (on scene), then <b>AVL</b> "
         "(available). Watch the times fill in on the call.",
-        "Type a note in the call's narrative box and press <b>Ctrl+Enter</b>.",
-        "Start a <b>Structure Fire</b> call and send E1 and L1. The call shows the Active911 page that went out.",
+        "Open the <b>WELFARE</b> call: the red banner warns that oxygen is in use at that address. Then click "
+        "<b>Records</b> at the top to browse people, places and vehicles.",
         "Sign out and sign back in as <b>officer</b> to see what an officer sees in the car.",
     ])
     s.append(PageBreak())
@@ -239,15 +239,16 @@ def build(out):
                         "handles backups and updates. Everything they need is in <b>START-HERE-IT.txt</b>."],
                  ["CAD administrator", "Adds units and user accounts, adjusts call types, unlocks accounts and "
                                        "reviews the activity log weekly. Guide: <b>ADMIN-GUIDE.txt</b>."],
+                 ["Records staff", "Keep people, place and vehicle records accurate: add premise hazards, remove "
+                                   "out-of-date cautions, mark duplicates inactive."],
                  ["Dispatchers", "Take and run calls, dispatch units, keep the narrative up to date."],
                  ["Officers, firefighters, EMS", "Sign in on the MDT, update their own unit's status, add notes, "
                                                  "and get Active911 pages on their phones."]],
                 [1.65 * inch, 5.25 * inch]),
-          Spacer(1, 12),
-          box([P("<b>Your CapitalCAD contact</b>", cell), Spacer(1, 10),
-               P("Name  ________________________________________", cell), Spacer(1, 10),
+          Spacer(1, 8),
+          box([P("<b>Your CapitalCAD contact:</b>  Name ______________________________________", cell), Spacer(1, 8),
                P("Phone  _______________________    Email  _______________________________", cell)],
-              bg=AMBER, edge=AMBER_EDGE, pad=12)]
+              bg=AMBER, edge=AMBER_EDGE, pad=9)]
 
     s.append(PageBreak())
 
@@ -281,6 +282,10 @@ def build(out):
                  ["Close a call", "Pick a disposition at the bottom of the call and click <b>Close call</b>. Units "
                                   "still on it are cleared automatically."],
                  ["Find an old call", "Click <b>Search</b> and look up by name, plate, address, unit or date."],
+                 ["Look up a person, place or vehicle", "Click <b>Records</b>. On a call, click <b>Link</b> next to a "
+                                                        "person or vehicle to connect it to their record or create one."],
+                 ["See a red CAUTION banner", "Read it to the responding units. It comes from the records. Confirm "
+                                              "anything like stolen/wanted through NCIC/VCIC."],
                  ["Enter a call from paper", "In the New Call window, open <b>Back-enter a call from a paper "
                                              "log</b> and set the time it actually came in."]],
                 [1.9 * inch, 5.0 * inch])]

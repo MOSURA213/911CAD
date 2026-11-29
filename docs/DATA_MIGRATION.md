@@ -20,6 +20,7 @@ Each export is itself recorded in the audit log.
 | `csv/call_persons.csv`, `csv/call_vehicles.csv` | Involved parties and vehicles (`deleted=1` means the user removed it; kept for the record) |
 | `csv/unit_status_log.csv` | Every unit status change |
 | `csv/units.csv`, `csv/call_types.csv`, `csv/dispositions.csv`, `csv/users.csv` | Reference data |
+| `csv/rms_persons.csv`, `csv/rms_places.csv`, `csv/rms_vehicles.csv` | Master records (also nested under `records` in `export.json`). Calls link to them through `call_persons.rms_person_id`, `call_vehicles.rms_vehicle_id` and `calls.rms_place_id`. |
 | `csv/audit_log.csv` | Full audit trail |
 | `SCHEMA.sql` | Exact table definitions |
 | `README.txt` | Field conventions for the importing vendor |
