@@ -160,6 +160,16 @@ tr.st-CLOSED td { color: var(--muted); }
   .print-only { display: block; }
   input, select, textarea { border: 0; padding: 0; background: #fff; }
 }
+/* Records (RMS) */
+.flags { display: inline-flex; flex-wrap: wrap; gap: 3px; vertical-align: middle; }
+.flag { font-size: 10px; font-weight: 800; letter-spacing: .03em; padding: 1px 5px; border-radius: 3px; background: var(--danger); color: #fff; }
+.caution-mark { color: var(--danger); font-weight: 800; }
+.caution-banner { border: 2px solid var(--danger); border-radius: 6px; padding: 8px 10px; margin: 6px 0 10px; color: var(--text);
+  background: color-mix(in srgb, var(--danger) 14%, transparent); display: flex; flex-direction: column; gap: 3px; }
+.caution-banner strong:first-child { color: var(--danger); }
+.caution-banner .small-note { font-size: 11px; color: var(--muted); }
+.flagset { border: 1px solid var(--line); border-radius: 6px; margin: 10px 0 0; padding: 6px 10px 10px; }
+.flagset legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
 
 
 /* Demo page: follow the viewer's light/dark setting when no explicit choice is made. */
@@ -209,13 +219,13 @@ header.top, .officerbar, .view {
   const ago = (min) => iso(new Date(Date.now() - min * 60000));
   const yy = String(new Date().getFullYear()).slice(2);
 
-  const BASE = ["view", "call.create", "call.edit", "call.close", "narrative", "unit.status.any", "unit.crew", "entity.edit", "time.edit", "alert.send"];
+  const BASE = ["view", "call.create", "call.edit", "call.close", "narrative", "unit.status.any", "unit.crew", "entity.edit", "time.edit", "alert.send", "rms.view", "rms.edit"];
   const PERMS = {
     admin: [...BASE, "call.reopen", "unit.manage", "export", "audit", "admin"],
     supervisor: [...BASE, "call.reopen", "unit.manage", "export", "audit"],
     dispatcher: BASE,
-    officer: ["view", "call.create", "narrative", "unit.status.own", "entity.edit"],
-    records: ["view", "export"],
+    officer: ["view", "call.create", "narrative", "unit.status.own", "entity.edit", "rms.view", "rms.edit"],
+    records: ["view", "export", "rms.view", "rms.edit"],
   };
   const REF = {
     call_types: [
@@ -245,13 +255,17 @@ header.top, .officerbar, .view {
     unit_type_discipline: { PATROL: "POLICE", SUPERVISOR: "POLICE", DETECTIVE: "POLICE", K9: "POLICE", TRAFFIC: "POLICE", ENGINE: "FIRE", LADDER: "FIRE", TANKER: "FIRE", RESCUE: "FIRE", FIRE_CHIEF: "FIRE", AMBULANCE_ALS: "EMS", AMBULANCE_BLS: "EMS", EMS_SUPERVISOR: "EMS", OTHER: "POLICE" },
     disciplines: ["POLICE", "FIRE", "EMS"],
     active911: { enabled: true, disciplines: ["FIRE", "EMS"] },
+    person_flags: ["ARMED", "VIOLENT", "OFFICER_SAFETY", "MENTAL_HEALTH", "SUICIDE_RISK", "MEDICAL", "PROTECTION_ORDER", "TRESPASS_NOTICE", "ESCAPE_RISK", "DO_NOT_CONTACT_ALONE", "OTHER"],
+    place_flags: ["DOG", "WEAPONS", "VIOLENT_OCCUPANT", "OXYGEN_IN_USE", "HAZMAT", "KNOX_BOX", "ALARM_SYSTEM", "ACCESS_ISSUE", "VACANT", "NO_TRESPASS", "OTHER"],
+    vehicle_flags: ["STOLEN", "WANTED", "OFFICER_SAFETY", "IMPOUNDED", "OTHER"],
+    place_types: ["RESIDENCE", "BUSINESS", "SCHOOL", "GOVERNMENT", "MEDICAL", "PUBLIC_SPACE", "INTERSECTION", "OTHER"],
     person_roles: ["COMPLAINANT", "CALLER", "VICTIM", "SUSPECT", "WITNESS", "ARRESTEE", "DRIVER", "PASSENGER", "OWNER", "SUBJECT", "MISSING", "PATIENT", "OTHER"],
     vehicle_roles: ["INVOLVED", "SUSPECT", "VICTIM", "TOWED", "STOLEN", "RECOVERED", "ABANDONED", "OTHER"],
     roles: ["admin", "supervisor", "dispatcher", "officer", "records"],
   };
 
   // ------------------------------------------------------------------ state
-  const db = { seq: 1, users: [], units: [], calls: [], narrative: [], callUnits: [], persons: [], vehicles: [], usl: [], audit: [], alerts: [], counters: { call: 0, case: 0 }, ids: {} };
+  const db = { seq: 1, users: [], units: [], calls: [], narrative: [], callUnits: [], persons: [], vehicles: [], usl: [], audit: [], alerts: [], rms: { persons: [], places: [], vehicles: [] }, counters: { call: 0, case: 0 }, ids: {} };
   const nextId = (t) => (db.ids[t] = (db.ids[t] || 0) + 1);
   let session = null;
 
@@ -366,11 +380,13 @@ header.top, .officerbar, .view {
       created_by: sysUser().id, created_at: at, updated_at: at, version: 1 };
     for (const f of CALL_FIELDS) c[f] = clean(b[f]);
     c.discipline = b.discipline || type.discipline;
+    c.rms_place_id = null;
     c.patient_count = b.patient_count === "" || b.patient_count == null ? null : Number(b.patient_count);
     db.calls.push(c);
     narr(c.id, `Call created: ${c.call_type} P${c.priority}${received !== at ? ` (back-entered, received ${received})` : ""}`, "SYSTEM", received);
     if (clean(b.narrative)) narr(c.id, clean(b.narrative), "NOTE", received);
     audit("CALL_CREATE", "call", c.id, { call_number: c.call_number });
+    if (c.location_address) autoPlace(c);
     for (const uid of b.assign_units || []) setStatus(getUnit(Number(uid)), "DISPATCHED", c.id, null, at);
     flushPages();
     return c;
@@ -383,6 +399,66 @@ header.top, .officerbar, .view {
     narr(c.id, `Call closed. Disposition: ${disp}`, "SYSTEM", at);
     touch(c);
   }
+
+  // ------------------------------------------------------------------ records (RMS)
+  const AW = { STREET: "ST", AVENUE: "AVE", AV: "AVE", ROAD: "RD", DRIVE: "DR", LANE: "LN", COURT: "CT", PLACE: "PL", SQUARE: "SQ", NORTH: "N", SOUTH: "S", EAST: "E", WEST: "W", APARTMENT: "APT" };
+  const akey = (a) => a ? String(a).toUpperCase().replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(Boolean).map((w) => AW[w] || w).join(" ") || null : null;
+  const pkey = (p) => p ? String(p).toUpperCase().replace(/[^A-Z0-9]/g, "") || null : null;
+  const PFX = { persons: "P", places: "L", vehicles: "V" };
+  const RFIELDS = {
+    persons: ["last_name", "first_name", "middle_name", "suffix", "dob", "sex", "race", "height", "weight", "hair", "eyes", "address", "city", "state", "zip", "phone", "email", "dl_number", "dl_state", "aliases", "marks", "flag_note", "notes"],
+    places: ["name", "address", "city", "state", "zip", "place_type", "contact_name", "contact_phone", "flag_note", "notes"],
+    vehicles: ["plate", "plate_state", "vin", "year", "make", "model", "style", "color", "flag_note", "notes"],
+  };
+  function rdesc(kind, r) {
+    if (kind === "persons") return [r.last_name, [r.first_name, r.middle_name].filter(Boolean).join(" ")].filter(Boolean).join(", ") + (r.dob ? ` (DOB ${r.dob})` : "");
+    if (kind === "places") return [r.name, [r.address, r.city].filter(Boolean).join(", ")].filter(Boolean).join(" - ");
+    return [r.plate || "no plate", r.plate_state, r.year, r.color, r.make, r.model].filter(Boolean).join(" ");
+  }
+  const rsum = (kind, r) => ({ id: r.id, ref: `${PFX[kind]}-${r.id}`, description: rdesc(kind, r), flags: (r.flags || "").split(",").filter(Boolean), flag_note: r.flag_note || null, active: r.active });
+  const rget = (kind, id) => { const r = db.rms[kind].find((x) => x.id === id); if (!r) throw new E(404, "Record not found."); return r; };
+  function rput(kind, r, b) {
+    for (const f of RFIELDS[kind]) if (f in b) r[f] = clean(b[f], ["state", "dl_state", "plate", "plate_state", "vin", "sex", "dl_number", "place_type"].includes(f));
+    if ("flags" in b) r.flags = (b.flags || []).join(",");
+    if ("owner_person_id" in b) r.owner_person_id = b.owner_person_id || null;
+    if ("active" in b) r.active = b.active ? 1 : 0;
+    if (kind === "places") r.address_key = akey(r.address);
+    if (kind === "vehicles") r.plate_key = pkey(r.plate);
+    r.version = (r.version || 0) + 1;
+  }
+  function rnew(kind, b) {
+    if (kind === "persons" && !clean(b.last_name)) throw new E(400, "'last_name' is required.");
+    if (kind === "places" && !clean(b.address)) throw new E(400, "'address' is required.");
+    if (kind === "vehicles" && !clean(b.plate) && !clean(b.vin)) throw new E(400, "Enter a plate or a VIN.");
+    if (b.dob && !/^\d{4}-\d{2}-\d{2}$/.test(b.dob)) throw new E(400, "Date of birth must be YYYY-MM-DD.");
+    if (kind === "places" && db.rms.places.some((p) => p.active && p.address_key === akey(b.address))) throw new E(409, "A place record already exists for this address.");
+    const r = { id: nextId("rms_" + kind), flags: "", active: 1, version: 0 };
+    rput(kind, r, b); db.rms[kind].push(r); return r;
+  }
+  const cautionText = (kind, r) => r.flags ? `CAUTION on file for ${{ persons: "person", places: "premises", vehicles: "vehicle" }[kind]} ${rdesc(kind, r)}: ${r.flags.split(",").map((f) => f.replace(/_/g, " ")).join(", ")}${r.flag_note ? " - " + r.flag_note : ""}` : null;
+  function autoPlace(c) {
+    c.location_key = akey(c.location_address);
+    const r = c.location_key && db.rms.places.find((p) => p.active && p.address_key === c.location_key);
+    if (!r || c.rms_place_id === r.id) return;
+    c.rms_place_id = r.id;
+    narr(c.id, `Address matches place record L-${r.id}: ${rdesc("places", r)}`, "SYSTEM");
+    const w = cautionText("places", r); if (w) narr(c.id, w, "SYSTEM");
+  }
+  function callCautions(c) {
+    const out = [];
+    const add = (kind, r) => { if (r && r.flags && !out.some((x) => x.kind === kind && x.id === r.id)) out.push({ ...rsum(kind, r), kind }); };
+    if (c.rms_place_id) add("places", db.rms.places.find((p) => p.id === c.rms_place_id));
+    db.persons.filter((p) => p.call_id === c.id && !p.deleted && p.rms_person_id).forEach((p) => add("persons", db.rms.persons.find((r) => r.id === p.rms_person_id)));
+    db.vehicles.filter((v) => v.call_id === c.id && !v.deleted && v.rms_vehicle_id).forEach((v) => add("vehicles", db.rms.vehicles.find((r) => r.id === v.rms_vehicle_id)));
+    return out;
+  }
+  // sample records
+  rnew("places", { address: "221 Hill St", city: "Demo Town", place_type: "RESIDENCE", contact_name: "Morgan Price (daughter)", contact_phone: "555-0110", flags: ["OXYGEN_IN_USE"], flag_note: "Resident on home oxygen - no open flame" });
+  rnew("places", { address: "40 Elm Street", city: "Demo Town", name: "Elm St Apartments", place_type: "RESIDENCE", contact_name: "Building manager", contact_phone: "555-0177", flags: ["DOG"], flag_note: "Large dog in unit 2, usually crated" });
+  rnew("places", { address: "100 Main St", city: "Demo Town", name: "Demo Town Elementary School", place_type: "SCHOOL", contact_name: "Principal / keyholder", contact_phone: "555-0150", flags: ["KNOX_BOX"], flag_note: "Knox box at main entrance; FACP in east lobby" });
+  rnew("persons", { last_name: "Pike", first_name: "Jordan", dob: "1984-03-09", address: "40 Elm St Apt 1", city: "Demo Town", state: "VT", phone: "555-0142" });
+  rnew("persons", { last_name: "Example", first_name: "Riley", dob: "1991-11-20", sex: "M", height: "5'11", weight: "190", hair: "BRO", eyes: "BLU", aliases: "Ry", flags: ["VIOLENT", "PROTECTION_ORDER"], flag_note: "Relief-from-abuse order protects former partner at 40 Elm St Apt 2" });
+  rnew("vehicles", { plate: "DMO123", plate_state: "VT", year: "2016", make: "Subaru", model: "Outback", color: "Gray" });
 
   // ------------------------------------------------------------------ seed realistic sample activity
   (function seed() {
@@ -403,8 +479,8 @@ header.top, .officerbar, .view {
     fake(14, (t) => { const c = createCall({ call_type: "MVA", priority: 2, location_address: "Main St & State St", location_city: "Demo Town", source: "911", caller_name: "Casey Moore", caller_phone: "555-0187", narrative: "Two vehicles, no injuries reported, partially blocking the eastbound lane." }, t);
       setStatus(unit("P1"), "DISPATCHED", c.id, null, t); setStatus(unit("P1"), "ENROUTE", c.id, null, iso(old(13))); setStatus(unit("P1"), "ONSCENE", c.id, null, iso(old(8)));
       narr(c.id, "P1: both drivers out and uninjured. Requesting tow for one vehicle.", "NOTE", iso(old(6)));
-      db.vehicles.push({ id: nextId("veh"), call_id: c.id, role: "INVOLVED", plate: "DMO123", plate_state: "VT", year: "2016", make: "Subaru", model: "Outback", style: "SW", color: "Gray", vin: null, notes: "Front-end damage", created_at: t, updated_at: t, deleted: 0 });
-      db.persons.push({ id: nextId("per"), call_id: c.id, role: "DRIVER", last_name: "Moore", first_name: "Casey", middle_name: null, suffix: null, dob: "1990-05-02", sex: "F", race: null, address: "8 Pine Ln", city: "Demo Town", state: "VT", zip: null, phone: "555-0187", dl_number: null, dl_state: null, height: null, weight: null, notes: null, created_at: t, updated_at: t, deleted: 0 });
+      db.vehicles.push({ id: nextId("vehicles"), call_id: c.id, role: "INVOLVED", plate: "DMO123", plate_state: "VT", year: "2016", make: "Subaru", model: "Outback", style: "SW", color: "Gray", vin: null, notes: "Front-end damage", created_at: t, updated_at: t, deleted: 0 });
+      db.persons.push({ id: nextId("persons"), call_id: c.id, role: "DRIVER", last_name: "Moore", first_name: "Casey", middle_name: null, suffix: null, dob: "1990-05-02", sex: "F", race: null, address: "8 Pine Ln", city: "Demo Town", state: "VT", zip: null, phone: "555-0187", dl_number: null, dl_state: null, height: null, weight: null, notes: null, created_at: t, updated_at: t, deleted: 0 });
       c.case_number = fmtCase(++db.counters.case); narr(c.id, `Case number assigned: ${c.case_number}`, "SYSTEM", iso(old(5))); });
     fake(6, (t) => { const c = createCall({ call_type: "WELFARE", location_address: "221 Hill St", location_city: "Demo Town", caller_name: "Morgan Price", caller_phone: "555-0110", narrative: "Daughter has not heard from 81-year-old mother since yesterday. Lives alone." }, t);
       setStatus(unit("S1"), "DISPATCHED", c.id, null, iso(old(4))); setStatus(unit("S1"), "ENROUTE", c.id, null, iso(old(3))); });
@@ -444,7 +520,7 @@ header.top, .officerbar, .view {
     const cutoff = Date.now() - 12 * 3600000;
     const order = { PENDING: 0, ACTIVE: 1, CLOSED: 2 };
     const calls = db.calls.filter((c) => c.status !== "CLOSED" || new Date(c.closed_at) >= cutoff)
-      .map((c) => ({ ...c, units: db.callUnits.filter((x) => x.call_id === c.id && !x.cleared_at).map((x) => x.unit_code).join(" ") || null }))
+      .map((c) => ({ ...c, caution: callCautions(c).length ? 1 : 0, units: db.callUnits.filter((x) => x.call_id === c.id && !x.cleared_at).map((x) => x.unit_code).join(" ") || null }))
       .sort((a, b2) => order[a.status] - order[b2.status] || (a.status === "CLOSED" ? 0 : a.priority - b2.priority) || (a.received_at < b2.received_at ? 1 : -1));
     const units = db.units.filter((u) => u.active).map((u) => {
       const c = u.current_call_id ? getCall(u.current_call_id) : null;
@@ -482,8 +558,18 @@ header.top, .officerbar, .view {
       call: { ...c },
       narrative: db.narrative.filter((n) => n.call_id === id).sort((a, b2) => (a.at < b2.at ? -1 : a.at > b2.at ? 1 : a.id - b2.id)),
       units: db.callUnits.filter((x) => x.call_id === id),
-      persons: db.persons.filter((p) => p.call_id === id && !p.deleted),
-      vehicles: db.vehicles.filter((v) => v.call_id === id && !v.deleted),
+      persons: db.persons.filter((p) => p.call_id === id && !p.deleted).map((p) => {
+        if (p.rms_person_id) return { ...p, record: rsum("persons", rget("persons", p.rms_person_id)) };
+        const sug = p.last_name ? db.rms.persons.filter((r) => r.active && r.last_name.toLowerCase() === p.last_name.toLowerCase() && (!p.dob || !r.dob || r.dob === p.dob)) : [];
+        return { ...p, suggest: sug.slice(0, 3).map((r) => rsum("persons", r)) };
+      }),
+      vehicles: db.vehicles.filter((v) => v.call_id === id && !v.deleted).map((v) => {
+        if (v.rms_vehicle_id) return { ...v, record: rsum("vehicles", rget("vehicles", v.rms_vehicle_id)) };
+        const k = pkey(v.plate);
+        return { ...v, suggest: db.rms.vehicles.filter((r) => r.active && ((k && r.plate_key === k) || (v.vin && r.vin === v.vin))).slice(0, 3).map((r) => rsum("vehicles", r)) };
+      }),
+      place: c.rms_place_id ? (() => { const r = rget("places", c.rms_place_id); return { ...rsum("places", r), contact: [r.contact_name, r.contact_phone].filter(Boolean).join(" "), notes: r.notes }; })() : null,
+      cautions: callCautions(c),
       alerts: db.alerts.filter((a) => a.call_id === id),
       prior_at_address: c.location_address ? db.calls.filter((x) => x.id !== id && (x.location_address || "").toLowerCase() === c.location_address.toLowerCase())
         .map(({ id: pid, call_number, received_at, call_type, disposition }) => ({ id: pid, call_number, received_at, call_type, disposition })) : [],
@@ -502,6 +588,7 @@ header.top, .officerbar, .view {
       const v = f === "priority" ? Number(b[f]) : clean(b[f], f === "call_type");
       if (v !== c[f] && !(v === null && !c[f])) { if (["call_type", "priority", "location_address"].includes(f)) changes.push(`${f.replace("location_", "")}: ${c[f] || "—"} → ${v || "—"}`); c[f] = v; }
     }
+    if ("location_address" in b && akey(b.location_address) !== c.location_key) { c.rms_place_id = null; autoPlace(c); }
     if (b.received_at && b.received_at !== c.received_at) { changes.push(`received_at: ${c.received_at} → ${b.received_at}`); c.received_at = b.received_at; }
     if (changes.length) narr(id, "Changed " + changes.join("; "), "SYSTEM");
     touch(c); bump(); audit("CALL_UPDATE", "call", id);
@@ -646,6 +733,67 @@ header.top, .officerbar, .view {
   });
   R("GET", "/api/alerts/status", () => ({ enabled: true, disciplines: REF.active911.disciplines, sent: db.alerts.length, pending: 0, failed: 0,
     last_sent: db.alerts.length ? db.alerts[db.alerts.length - 1].sent_at : null, last_error: null }));
+  for (const kind of ["persons", "places", "vehicles"]) {
+    R("GET", `/api/rms/${kind}`, (b, q) => {
+      need("rms.view");
+      const toks = (q.q || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
+      const hay = (r) => [rdesc(kind, r), r.aliases, r.dl_number, r.phone, r.vin, r.contact_name, r.address_key, r.plate_key].filter(Boolean).join(" ").toLowerCase();
+      const rows = db.rms[kind].filter((r) => (q.include_inactive === "1" || r.active) && (q.flagged !== "1" || r.flags)
+        && toks.every((t) => hay(r).includes(t) || (kind === "places" && (r.address_key || "").includes((akey(t) || "").toLowerCase().toUpperCase())) || (kind === "vehicles" && (r.plate_key || "").includes(pkey(t) || "~"))));
+      audit("RMS_SEARCH", "rms_" + kind, null, { q: q.q, results: rows.length });
+      return { results: rows.slice(0, 100).map((r) => rsum(kind, r)) };
+    });
+    R("POST", `/api/rms/${kind}`, (b) => { need("rms.edit"); const r = rnew(kind, b); audit("RMS_CREATE", "rms_" + kind, r.id); bump(); return { id: r.id, ref: `${PFX[kind]}-${r.id}` }; });
+    R("GET", `/api/rms/${kind}/(\\d+)`, (b, q, id) => {
+      need("rms.view");
+      const r = rget(kind, id);
+      const callOf = (cid, role) => { const c = getCall(cid); return { id: c.id, call_number: c.call_number, received_at: c.received_at, call_type: c.call_type, discipline: c.discipline, disposition: c.disposition, status: c.status, location_address: c.location_address, role }; };
+      let history;
+      if (kind === "persons") history = db.persons.filter((p) => p.rms_person_id === id && !p.deleted).map((p) => callOf(p.call_id, p.role));
+      else if (kind === "vehicles") history = db.vehicles.filter((v) => v.rms_vehicle_id === id && !v.deleted).map((v) => callOf(v.call_id, v.role));
+      else history = db.calls.filter((c) => c.rms_place_id === id || c.location_key === r.address_key).map((c) => callOf(c.id, null));
+      history.sort((a, b2) => (a.received_at < b2.received_at ? 1 : -1));
+      audit("RMS_VIEW", "rms_" + kind, id);
+      return { record: { ...r }, ref: `${PFX[kind]}-${id}`, description: rdesc(kind, r), history,
+        vehicles: kind === "persons" ? db.rms.vehicles.filter((v) => v.owner_person_id === id).map((v) => rsum("vehicles", v)) : undefined,
+        owner: kind === "vehicles" && r.owner_person_id ? rsum("persons", rget("persons", r.owner_person_id)) : undefined };
+    });
+    R("PUT", `/api/rms/${kind}/(\\d+)`, (b, q, id) => {
+      need("rms.edit");
+      const r = rget(kind, id);
+      if (b.version != null && Number(b.version) !== r.version) throw new E(409, "This record was changed by someone else. Reload and try again.");
+      if (b.owner_person_id) rget("persons", Number(b.owner_person_id));
+      rput(kind, r, b); audit("RMS_UPDATE", "rms_" + kind, id); bump(); return { ok: true, version: r.version };
+    });
+  }
+  const linkEntity = (kind, list, col) => (b, q, id) => {
+    need("rms.edit");
+    const e = list().find((x) => x.id === id && !x.deleted); if (!e) throw new E(404, "Not found.");
+    const one = kind === "persons" ? "Person" : "Vehicle";
+    if (b.unlink) { e[col] = null; narr(e.call_id, `${one} record link removed`, "SYSTEM"); }
+    else {
+      const r = b.create ? rnew(kind, Object.fromEntries(RFIELDS[kind].filter((f) => e[f]).map((f) => [f, e[f]]))) : rget(kind, Number(b.rms_id));
+      e[col] = r.id;
+      narr(e.call_id, `${one} linked to record ${PFX[kind]}-${r.id}: ${rdesc(kind, r)}`, "SYSTEM");
+      const w = cautionText(kind, r); if (w) narr(e.call_id, w, "SYSTEM");
+    }
+    touch(getCall(e.call_id)); bump(); return { ok: true };
+  };
+  R("POST", "/api/persons/(\\d+)/link", linkEntity("persons", () => db.persons, "rms_person_id"));
+  R("POST", "/api/vehicles/(\\d+)/link", linkEntity("vehicles", () => db.vehicles, "rms_vehicle_id"));
+  R("POST", "/api/calls/(\\d+)/place-link", (b, q, id) => {
+    need("rms.edit");
+    const c = getCall(id);
+    if (b.unlink) { c.rms_place_id = null; narr(id, "Place record link removed", "SYSTEM"); }
+    else {
+      const r = b.create ? (db.rms.places.find((p) => p.active && p.address_key === akey(c.location_address)) || rnew("places", { address: c.location_address, city: c.location_city, name: c.location_common }))
+        : rget("places", Number(b.rms_id));
+      c.rms_place_id = r.id;
+      narr(id, `Location linked to place record L-${r.id}: ${rdesc("places", r)}`, "SYSTEM");
+      const w = cautionText("places", r); if (w) narr(id, w, "SYSTEM");
+    }
+    touch(c); bump(); return { ok: true };
+  });
   R("GET", "/api/archive/status", () => ({ enabled: true, dir: "I:\\CAD\\Calls (simulated in demo)", last_ok: iso(), last_error: null,
     written_total: db.calls.length * 2, calls_total: db.calls.length, calls_not_yet_archived: 0 }));
   R("POST", "/api/archive/run", () => ({ ok: true }));
@@ -983,6 +1131,7 @@ async function refreshAll() {
 // ---------------------------------------------------------------- shell
 function renderShell() {
   const views = [["board", "Board"], ["search", "Search"]];
+  if (can("rms.view")) views.push(["records", "Records"]);
   if (can("admin") || can("unit.manage")) views.push(["admin", "Admin"]);
   if (can("audit")) views.push(["audit", "Audit"]);
   if (can("export")) views.push(["export", "Export"]);
@@ -1028,6 +1177,7 @@ function renderView() {
   if (!main) return;
   if (S.view === "board") renderBoard();
   else if (S.view === "search") main.replaceChildren(searchView());
+  else if (S.view === "records") main.replaceChildren(recordsView());
   else if (S.view === "admin") main.replaceChildren(adminView());
   else if (S.view === "audit") main.replaceChildren(auditView());
   else if (S.view === "export") main.replaceChildren(exportView());
@@ -1078,7 +1228,7 @@ function renderBoard() {
     h("td", {}, h("span", { class: `prio prio-${c.priority}` }, c.priority)),
     h("td", { class: "mono" }, c.call_number),
     h("td", {}, h("span", { class: `badge b-${c.status}` }, c.status)),
-    h("td", {}, discTag(c), " ", c.call_type),
+    h("td", {}, discTag(c), " ", c.caution ? h("span", { class: "caution-mark", title: "Caution on file" }, "⚠ ") : null, c.call_type),
     h("td", {}, [c.location_address || c.location_common || "", c.location_city ? `, ${c.location_city}` : ""]),
     h("td", { class: "mono" }, c.units || (c.status === "PENDING" ? h("span", { class: "error" }, "—") : "")),
     h("td", { class: "mono hide-sm" }, fmtShort(c.received_at)),
@@ -1407,12 +1557,28 @@ function renderDrawer() {
     h("table", {}, h("tbody", {}, d.prior_at_address.map((p) => h("tr", { class: "click", onclick: () => openCall(p.id) },
       h("td", { class: "mono" }, p.call_number), h("td", { class: "mono" }, fmtShort(p.received_at)), h("td", {}, p.call_type), h("td", {}, p.disposition || "open")))))) : null;
 
+  const cautions = d.cautions || [];
+  const cautionBanner = cautions.length ? h("div", { class: "caution-banner", role: "alert" },
+    h("strong", {}, "⚠ CAUTION ON FILE"),
+    cautions.map((k) => h("div", {},
+      h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal(k.kind, k.id); } }, k.ref), " ", k.description, ": ",
+      h("strong", {}, k.flags.map(label).join(", ")), k.flag_note ? ` — ${k.flag_note}` : "")),
+    h("div", { class: "small-note" }, "Local records only. Confirm stolen/wanted status through NCIC/VCIC.")) : null;
+  const pl = d.place;
+  const placeBlock = can("rms.view") && c.location_address ? h("div", { class: "row", style: "margin-top:6px" },
+    h("span", { class: "muted" }, "Place record:"),
+    pl ? [h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("places", pl.id); } }, `${pl.ref} ${pl.description}`),
+      flagChips(pl.flags), pl.contact ? h("span", { class: "muted" }, `Contact: ${pl.contact}`) : null] :
+      h("span", { class: "muted" }, "none"),
+    can("rms.edit") && !pl ? h("button", { class: "small no-print", onclick: () => act(() => api("POST", `/api/calls/${c.id}/place-link`, { create: true }), "Place record created") }, "Create place record") : null,
+    can("rms.edit") && pl ? h("button", { class: "small no-print", onclick: () => act(() => api("POST", `/api/calls/${c.id}/place-link`, { unlink: true }), "Link removed") }, "remove link") : null) : null;
   const body = h("div", { class: "body" },
     h("div", { class: "print-only" }, h("h2", {}, `${S.me.agency.name} — Call ${c.call_number}`), h("div", {}, `Printed ${fmt(new Date().toISOString())} by ${S.me.user.username}`)),
+    cautionBanner,
     meta,
     h("h3", {}, "Narrative / chronology"), narrBlock,
     h("h3", {}, "Units"), unitsBlock,
-    h("h3", {}, "Call details"), df,
+    h("h3", {}, "Call details"), df, placeBlock,
     alertBlock,
     h("h3", {}, "Persons"), personsBlock,
     h("h3", {}, "Vehicles"), vehiclesBlock,
@@ -1424,15 +1590,25 @@ function renderDrawer() {
   body.scrollTop = scroll;
 }
 
+function recordCell(kind, it) {
+  if (!can("rms.view")) return null;
+  if (it.record) {
+    return h("td", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal(kind, it.record.id); } }, it.record.ref), " ",
+      flagChips(it.record.flags));
+  }
+  return h("td", { class: "no-print" }, can("rms.edit") ? h("button", { class: "small" + ((it.suggest || []).length ? " primary" : ""), onclick: () => linkModal(kind, it) },
+    (it.suggest || []).length ? `Match? (${it.suggest.length})` : "Link") : "");
+}
 function entityBlock(c, kind, items, cells, headers) {
+  const withRec = can("rms.view");
   const tbl = h("table", {},
-    h("thead", {}, h("tr", {}, headers.map((t) => h("th", {}, t)), h("th", { class: "no-print" }))),
-    h("tbody", {}, items.length ? items.map((it) => h("tr", {}, cells(it).map((v) => h("td", {}, v)),
+    h("thead", {}, h("tr", {}, headers.map((t) => h("th", {}, t)), withRec ? h("th", {}, "Record") : null, h("th", { class: "no-print" }))),
+    h("tbody", {}, items.length ? items.map((it) => h("tr", {}, cells(it).map((v) => h("td", {}, v)), recordCell(kind, it),
       h("td", { class: "no-print" }, can("entity.edit") ? [
         h("button", { class: "small", onclick: () => entityModal(c, kind, it) }, "edit"), " ",
         h("button", { class: "small danger", onclick: () => ask("Remove this record from the call? It stays in the audit history.", { okLabel: "Remove", danger: true })
           .then((ok) => ok && act(() => api("DELETE", `/api/${kind}/${it.id}`), "Removed")) }, "remove")] : null))) :
-      h("tr", {}, h("td", { colspan: headers.length + 1, class: "muted" }, "None."))));
+      h("tr", {}, h("td", { colspan: headers.length + 2, class: "muted" }, "None."))));
   return h("div", {}, tbl, can("entity.edit") ? h("button", { class: "small no-print", style: "margin-top:6px", onclick: () => entityModal(c, kind, null) },
     kind === "persons" ? "+ Add person" : "+ Add vehicle") : null);
 }
@@ -1736,6 +1912,169 @@ window.addEventListener("beforeunload", (e) => {
 });
 
 boot();
+
+// ---------------------------------------------------------------- records (RMS)
+const RMS = {
+  persons: { title: "People", one: "person", prefix: "P", flags: () => S.ref.person_flags || [] },
+  places: { title: "Places", one: "place", prefix: "L", flags: () => S.ref.place_flags || [] },
+  vehicles: { title: "Vehicles", one: "vehicle", prefix: "V", flags: () => S.ref.vehicle_flags || [] },
+};
+function flagChips(flags) {
+  return (flags || []).length ? h("span", { class: "flags" }, flags.map((f) => h("span", { class: "flag" }, label(f)))) : null;
+}
+function recordFields(kind, r) {
+  r = r || {};
+  if (kind === "persons") {
+    return [
+      field("Last name *", "last_name", r.last_name, { required: true, max: 80 }), field("First name", "first_name", r.first_name, { max: 80 }),
+      field("Middle", "middle_name", r.middle_name, { max: 80 }), field("Suffix", "suffix", r.suffix, { max: 10 }),
+      field("Date of birth", "dob", r.dob, { type: "date" }), field("Sex", "sex", r.sex, { options: ["M", "F", "X", "U"] }),
+      field("Race", "race", r.race, { max: 20 }), field("Height", "height", r.height, { max: 10 }), field("Weight", "weight", r.weight, { max: 10 }),
+      field("Hair", "hair", r.hair, { max: 20 }), field("Eyes", "eyes", r.eyes, { max: 20 }),
+      field("Address", "address", r.address, { max: 200, cls: "wide" }), field("City", "city", r.city, { max: 80 }),
+      field("State", "state", r.state, { max: 2 }), field("ZIP", "zip", r.zip, { max: 10 }),
+      field("Phone", "phone", r.phone, { max: 40 }), field("Email", "email", r.email, { max: 120 }),
+      field("Operator license #", "dl_number", r.dl_number, { max: 40 }), field("OLN state", "dl_state", r.dl_state, { max: 2 }),
+      field("Aliases / nicknames", "aliases", r.aliases, { max: 300, cls: "wide" }),
+      field("Scars, marks, tattoos", "marks", r.marks, { max: 500, cls: "full" }),
+    ];
+  }
+  if (kind === "places") {
+    return [
+      field("Address *", "address", r.address, { required: true, max: 200, cls: "wide" }), field("City", "city", r.city, { max: 80 }),
+      field("State", "state", r.state, { max: 2 }), field("ZIP", "zip", r.zip, { max: 10 }),
+      field("Business / common name", "name", r.name, { max: 150, cls: "wide" }),
+      field("Type", "place_type", r.place_type || "OTHER", { options: S.ref.place_types || ["OTHER"], blank: false }),
+      field("Contact / keyholder", "contact_name", r.contact_name, { max: 150 }), field("Contact phone", "contact_phone", r.contact_phone, { max: 40 }),
+    ];
+  }
+  return [
+    field("Plate", "plate", r.plate, { max: 15 }), field("Plate state", "plate_state", r.plate_state, { max: 2 }),
+    field("VIN", "vin", r.vin, { max: 17, cls: "wide" }), field("Year", "year", r.year, { max: 4, inputmode: "numeric" }),
+    field("Make", "make", r.make, { max: 30 }), field("Model", "model", r.model, { max: 40 }), field("Style", "style", r.style, { max: 20 }),
+    field("Color", "color", r.color, { max: 30 }),
+    field("Owner (person record number, e.g. P-12)", "owner_ref", r.owner_person_id ? `P-${r.owner_person_id}` : "", { max: 12 }),
+  ];
+}
+function flagBoxes(kind, current) {
+  const set = new Set((current || "").split(",").filter(Boolean));
+  return h("fieldset", { class: "flagset" }, h("legend", {}, kind === "places" ? "Premise hazards" : "Caution flags"),
+    h("div", { class: "row" }, RMS[kind].flags().map((f) => h("label", { class: "check" },
+      h("input", { type: "checkbox", name: "flg_" + f, checked: set.has(f) }), label(f)))));
+}
+function recordBody(kind, form) {
+  const d = formData(form);
+  const body = {};
+  const flags = [];
+  for (const [k, v] of Object.entries(d)) {
+    if (k.startsWith("flg_")) { if (v) flags.push(k.slice(4)); } else if (k === "owner_ref") {
+      body.owner_person_id = v ? Number(String(v).replace(/[^0-9]/g, "")) || null : null;
+    } else body[k] = v;
+  }
+  body.flags = flags;
+  return body;
+}
+function recordForm(kind, r, onSave, extra) {
+  const err = h("div", { class: "error" });
+  const f = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      try { await onSave(recordBody(kind, f)); } catch (ex) { err.textContent = ex.message; }
+    },
+  },
+    h("div", { class: "grid" }, recordFields(kind, r)),
+    flagBoxes(kind, r && r.flags),
+    h("div", { class: "grid" }, field(kind === "places" ? "Hazard details" : "Caution details", "flag_note", r && r.flag_note, { max: 500, cls: "full" }),
+      field("Notes", "notes", r && r.notes, { textarea: true, rows: 3, max: 4000, cls: "full" })),
+    h("div", { class: "row", style: "margin-top:10px" }, can("rms.edit") ? h("button", { class: "primary" }, r ? "Save changes" : `Create ${RMS[kind].one} record`) : null,
+      h("button", { type: "button", onclick: closeModal }, "Close"), extra || null, err));
+  if (!can("rms.edit")) for (const el of f.elements) if (el.type !== "button") el.disabled = true;
+  return f;
+}
+async function recordModal(kind, id) {
+  let d;
+  try { d = await api("GET", `/api/rms/${kind}/${id}`); } catch (e) { toast(e.message, true); return; }
+  const r = d.record;
+  const flags = (r.flags || "").split(",").filter(Boolean);
+  const hist = h("table", {}, h("thead", {}, h("tr", {}, ["Call #", "Received", "Type", kind === "places" ? "Location" : "Role", "Disp / status"].map((t) => h("th", {}, t)))),
+    h("tbody", {}, d.history.length ? d.history.map((x) => h("tr", { class: "click", onclick: () => { closeModal(); openCall(x.id); } },
+      h("td", { class: "mono" }, x.call_number), h("td", { class: "mono" }, fmtShort(x.received_at)), h("td", {}, discTag(x), " ", x.call_type),
+      h("td", {}, kind === "places" ? (x.location_address || "") : label(x.role || "")), h("td", {}, x.disposition || x.status)))
+      : h("tr", {}, h("td", { colspan: 5, class: "muted" }, "No calls linked yet."))));
+  const toggle = can("rms.edit") ? h("button", { type: "button", class: r.active ? "danger" : "", onclick: () =>
+    ask(r.active ? "Mark this record inactive (for example, a duplicate)? It stays in history and can be reactivated." : "Reactivate this record?", { okLabel: r.active ? "Mark inactive" : "Reactivate" })
+      .then((ok) => ok && act(() => api("PUT", `/api/rms/${kind}/${id}`, { active: !r.active }), "Updated").then(() => recordModal(kind, id))) },
+    r.active ? "Mark inactive" : "Reactivate") : null;
+  const form = recordForm(kind, r, async (body) => {
+    body.version = r.version;
+    await api("PUT", `/api/rms/${kind}/${id}`, body); toast("Record saved"); await refreshAll(); recordModal(kind, id);
+  }, toggle);
+  openModal(h("div", {},
+    h("div", { class: "row" }, h("h2", { style: "margin:0" }, `${d.ref}  ${d.description}`), r.active ? null : h("span", { class: "badge b-CLOSED" }, "INACTIVE")),
+    flags.length ? h("div", { class: "caution-banner", role: "alert" }, h("strong", {}, "⚠ " + flags.map(label).join(", ")), r.flag_note ? ` — ${r.flag_note}` : "") : null,
+    d.owner ? h("div", {}, "Owner: ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("persons", d.owner.id); } }, `${d.owner.ref} ${d.owner.description}`), " ", flagChips(d.owner.flags)) : null,
+    d.vehicles && d.vehicles.length ? h("div", {}, "Vehicles: ", d.vehicles.map((v) => h("span", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal("vehicles", v.id); } }, `${v.ref} ${v.description}`), " ", flagChips(v.flags), " "))) : null,
+    h("h3", {}, `Call history (${d.history.length})`), hist,
+    h("h3", {}, "Details"), form));
+}
+function newRecordModal(kind) {
+  openModal(h("div", {}, h("h2", {}, `New ${RMS[kind].one} record`),
+    recordForm(kind, null, async (body) => {
+      const r = await api("POST", `/api/rms/${kind}`, body);
+      toast(`${r.ref} created`); recordModal(kind, r.id);
+    })));
+}
+function linkModal(kind, it) {
+  const results = h("div", {});
+  const pick = (rec) => act(() => api("POST", `/api/${kind}/${it.id}/link`, { rms_id: rec.id }), `Linked to ${rec.ref}`).then(closeModal);
+  const list = (rows, empty) => rows.length ? h("table", {}, h("tbody", {}, rows.map((r) => h("tr", {},
+    h("td", { class: "mono" }, r.ref), h("td", {}, r.description, " ", flagChips(r.flags)),
+    h("td", {}, h("button", { class: "small primary", onclick: () => pick(r) }, "Link"))))))
+    : h("div", { class: "muted" }, empty);
+  const q = h("input", { value: kind === "persons" ? [it.last_name, it.first_name].filter(Boolean).join(" ") : (it.plate || it.vin || ""), "aria-label": "Search records" });
+  const run = async () => {
+    try { const r = await api("GET", `/api/rms/${kind}?q=${encodeURIComponent(q.value)}`); results.replaceChildren(list(r.results, "No records found.")); }
+    catch (e) { toast(e.message, true); }
+  };
+  q.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); run(); } });
+  const who = kind === "persons" ? [it.last_name, it.first_name].filter(Boolean).join(", ") + (it.dob ? ` (DOB ${it.dob})` : "") : [it.plate, it.plate_state, it.make].filter(Boolean).join(" ");
+  openModal(h("div", {},
+    h("h2", {}, `Link ${RMS[kind].one} record — ${who || "unnamed"}`),
+    (it.suggest || []).length ? [h("h3", {}, "Possible matches"), list(it.suggest, "")] : null,
+    h("h3", {}, "Search"), h("div", { class: "row" }, h("div", { class: "grow" }, q), h("button", { onclick: run }, "Search")), results,
+    h("div", { class: "row", style: "margin-top:12px" },
+      h("button", { class: "primary", onclick: () => act(() => api("POST", `/api/${kind}/${it.id}/link`, { create: true }), "New record created and linked").then(closeModal) },
+        `Create new ${RMS[kind].one} record from this entry`),
+      h("button", { onclick: closeModal }, "Cancel"))));
+  if (!(it.suggest || []).length && q.value) run();
+}
+function recordsView() {
+  S.rmsKind = S.rmsKind || "persons";
+  const kind = S.rmsKind;
+  const out = h("div", {});
+  const q = h("input", { name: "q", placeholder: kind === "persons" ? "Name, alias, license # or phone" : kind === "places" ? "Address, business or contact name" : "Plate, VIN, make, model or color", "aria-label": "Search" });
+  const flagged = h("input", { type: "checkbox", name: "flagged" });
+  const run = async (e) => {
+    if (e) e.preventDefault();
+    const qs = new URLSearchParams({ q: q.value, ...(flagged.checked ? { flagged: "1" } : {}) }).toString();
+    try {
+      const r = await api("GET", `/api/rms/${kind}?${qs}`);
+      out.replaceChildren(h("div", { class: "muted", style: "margin:8px 0" }, `${r.results.length} record(s)${r.results.length >= 100 ? " — showing the first 100, narrow your search" : ""}`),
+        h("table", {}, h("thead", {}, h("tr", {}, ["Record", "Description", "Flags"].map((t) => h("th", {}, t)))),
+          h("tbody", {}, r.results.map((x) => h("tr", { class: "click", onclick: () => recordModal(kind, x.id) },
+            h("td", { class: "mono" }, x.ref), h("td", {}, x.description), h("td", {}, flagChips(x.flags)))))));
+    } catch (ex) { toast(ex.message, true); }
+  };
+  const tabs = h("div", { class: "row", style: "margin-bottom:10px" }, Object.entries(RMS).map(([k, v]) =>
+    h("button", { class: S.rmsKind === k ? "primary" : "", onclick: () => { S.rmsKind = k; renderView(); } }, v.title)),
+    h("span", { class: "grow" }),
+    can("rms.edit") ? h("button", { onclick: () => newRecordModal(kind) }, `+ New ${RMS[kind].one} record`) : null);
+  const form = h("form", { onsubmit: run, class: "row" }, h("div", { class: "grow" }, q),
+    h("label", { class: "check" }, flagged, kind === "places" ? "Only places with hazards" : "Only flagged"),
+    h("button", { class: "primary" }, "Search"));
+  setTimeout(() => { q.focus(); run(); }, 0);
+  return h("div", { class: "view" }, h("h2", {}, "Records"), tabs, form, out);
+}
 
 </script>
 </body>
