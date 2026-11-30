@@ -1407,7 +1407,7 @@ function renderSetup() {
         catch (ex) { err.textContent = ex.message; }
       },
     },
-      h("p", { class: "muted" }, `Choose a new password (at least ${S.me.password_min_length} characters, mixing upper/lowercase, digits, symbols — or a long passphrase).`),
+      h("p", { class: "muted" }, `At least ${S.me.password_min_length} characters.`),
       h("label", {}, "Current (temporary) password", h("input", { type: "password", name: "current_password", required: true, autocomplete: "current-password" })),
       h("label", {}, "New password", h("input", { type: "password", name: "new_password", required: true, autocomplete: "new-password" })),
       h("label", {}, "Confirm new password", h("input", { type: "password", name: "confirm", required: true, autocomplete: "new-password" })),
@@ -1434,10 +1434,9 @@ function mfaSetupBlock(done) {
             catch (ex) { err.textContent = ex.message; }
           },
         },
-          h("p", {}, "1. Open an authenticator app (Microsoft Authenticator, Google Authenticator, Authy, etc.) and add an account manually using this key:"),
+          h("p", {}, "Authenticator key:"),
           h("div", { class: "code" }, r.secret.replace(/(.{4})/g, "$1 ").trim()),
-          h("p", { class: "muted" }, "Type: time-based, 6 digits, 30 seconds. (Setup link: ", h("span", { class: "code" }, r.uri), ")"),
-          h("p", {}, "2. Enter the 6-digit code the app shows:"),
+          h("p", {}, "6-digit code:"),
           h("input", { name: "code", inputmode: "numeric", maxlength: 6, required: true, autocomplete: "one-time-code" }),
           h("button", { class: "primary", style: "margin-top:8px" }, "Verify and enable"), err);
         box.replaceChildren(f);
@@ -1445,7 +1444,7 @@ function mfaSetupBlock(done) {
       } catch (ex) { toast(ex.message, true); }
     },
   }, "Begin setup");
-  box.append(h("p", { class: "muted" }, "Your agency requires a second factor. You'll need an authenticator app on your phone."), start);
+  box.append(h("p", {}, "Set up two-factor sign-in."), start);
   return box;
 }
 
@@ -1733,7 +1732,7 @@ function newCallModal() {
   const avail = S.board.units.filter((u) => u.status === "AVAILABLE" || u.status === "IN_QUARTERS");
   const err = h("div", { class: "error" });
   const emsBox = emsFields({}, false);
-  const backEntry = h("details", {}, h("summary", { class: "muted" }, "Back-enter a call from a paper log (set original received time)"),
+  const backEntry = h("details", {}, h("summary", { class: "muted" }, "Back-enter from paper log"),
     h("div", { class: "grid", style: "margin-top:6px" }, field("Received at (local time)", "received_at", "", { type: "datetime-local", cls: "wide" })));
   const f = h("form", {
     onsubmit: async (e) => {
@@ -1772,7 +1771,7 @@ function newCallModal() {
         return list.length ? h("div", { class: "row" }, h("span", { class: "muted", style: "min-width:52px" }, DISC_LABEL[d]),
           list.map((u) => h("label", { class: "check" }, h("input", { type: "checkbox", name: "u_" + u.id }), u.unit_code))) : null;
       }),
-      S.ref.active911 && S.ref.active911.enabled ? h("div", { class: "muted" }, `Dispatching ${S.ref.active911.disciplines.map((d) => DISC_LABEL[d]).join("/")} units also pages them through Active911.`) : null) : null,
+      null) : null,
     h("div", { style: "margin-top:10px" }, backEntry),
     h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "primary" }, "Create call"),
       h("button", { type: "button", onclick: closeModal }, "Cancel"), err));
@@ -1881,14 +1880,13 @@ function renderDrawer() {
       h("tr", {}, h("td", { colspan: 9, class: "muted" }, "No units assigned."))));
   const unitsBlock = h("div", {}, unitsTbl,
     can("unit.status.any") && !closed ? h("div", { class: "row no-print", style: "margin-top:6px" }, unitSel,
-      h("button", { onclick: () => unitSel.value && act(() => api("POST", `/api/units/${unitSel.value}/status`, { status: "DISPATCHED", call_id: c.id }), "Unit dispatched") }, "Dispatch"),
-      h("span", { class: "muted" }, "Status changes for assigned units: use the unit buttons on the board.")) : null,
+      h("button", { onclick: () => unitSel.value && act(() => api("POST", `/api/units/${unitSel.value}/status`, { status: "DISPATCHED", call_id: c.id }), "Unit dispatched") }, "Dispatch")) : null,
     !closed ? h("div", { class: "row no-print", style: "margin-top:6px" },
       S.board.units.filter((u) => u.current_call_id === c.id && (can("unit.status.any") || u.officer_user_id === S.me.user.id)).map((u) =>
         h("div", { class: "row" }, h("strong", {}, u.unit_code), unitButtons(u)))) : null);
 
   // --- narrative
-  const nText = h("textarea", { rows: 3, maxlength: 8000, placeholder: "Add narrative entry… (Ctrl+Enter to save)" });
+  const nText = h("textarea", { rows: 3, maxlength: 8000, placeholder: "Narrative entry…" });
   const addNote = async () => {
     if (!nText.value.trim()) return;
     const r = await act(() => api("POST", `/api/calls/${c.id}/narrative`, { text: nText.value }));
@@ -1925,8 +1923,7 @@ function renderDrawer() {
         S.ref.dispositions.filter((x) => x.active).map((x) => h("option", { value: x.code }, `${x.code} — ${x.description}`))),
       h("input", { name: "note", placeholder: "Closing note (optional)", maxlength: 4000, class: "grow", style: "width:auto" }),
       h("button", { class: "danger" }, "Close call"));
-    closeBlock = h("div", { class: "sub no-print" }, h("h3", { style: "margin-top:0" }, "Close call"), cf,
-      d.units.some((u) => !u.cleared_at) ? h("div", { class: "muted" }, "Assigned units will be cleared to AVAILABLE.") : null);
+    closeBlock = h("div", { class: "sub no-print" }, h("h3", { style: "margin-top:0" }, "Close call"), cf);
   } else if (closed && can("call.reopen")) {
     closeBlock = h("div", { class: "sub no-print" }, h("button", {
       onclick: () => {
@@ -1954,8 +1951,7 @@ function renderDrawer() {
   const sheetBlock = sheets.length ? h("div", { class: "no-print" },
     h("h3", {}, "Call sheets"),
     h("div", { class: "row" }, sheets.map((k) => h("a", { class: "button small", href: `/api/calls/${c.id}/callsheet/${k.toLowerCase()}`, download: "" },
-      `${DISC_LABEL[k]} call sheet (PDF)`)),
-      h("span", { class: "muted" }, closed ? "Filled in from this call, ready to send." : "Fills in what's recorded so far; download again after closing."))) : null;
+      `${DISC_LABEL[k]} call sheet (PDF)`)))) : null;
   const prior = d.prior_at_address.length ? h("div", {}, h("h3", {}, `Prior calls at this address (${d.prior_at_address.length})`),
     h("table", {}, h("tbody", {}, d.prior_at_address.map((p) => h("tr", { class: "click", onclick: () => openCall(p.id) },
       h("td", { class: "mono" }, p.call_number), h("td", { class: "mono" }, fmtShort(p.received_at)), h("td", {}, p.call_type), h("td", {}, p.disposition || "open")))))) : null;
@@ -1966,7 +1962,7 @@ function renderDrawer() {
     cautions.map((k) => h("div", {},
       h("a", { href: "#", onclick: (e) => { e.preventDefault(); recordModal(k.kind, k.id); } }, k.ref), " ", k.description, ": ",
       h("strong", {}, k.flags.map(label).join(", ")), k.flag_note ? ` — ${k.flag_note}` : "")),
-    h("div", { class: "small-note" }, "Local records only. Confirm stolen/wanted status through NCIC/VCIC.")) : null;
+    h("div", { class: "small-note" }, "Local records only — confirm through NCIC/VCIC.")) : null;
   const pl = d.place;
   const placeBlock = can("rms.view") && c.location_address ? h("div", { class: "row", style: "margin-top:6px" },
     h("span", { class: "muted" }, "Place record:"),
@@ -2063,7 +2059,6 @@ function unitTimesModal(cu) {
       catch (ex) { err.textContent = ex.message; }
     },
   }, h("h2", {}, `Correct times — ${cu.unit_code}`),
-    h("p", { class: "muted" }, "Use to enter times from paper logs or fix errors. Every change is recorded in the narrative and audit log."),
     h("div", { class: "grid" }, [["Dispatched", "dispatched_at"], ["En route", "enroute_at"], ["On scene", "onscene_at"], ["Transport", "transport_at"], ["Cleared", "cleared_at"]]
       .map(([l, k]) => field(l, k, cu[k], { type: "datetime-local" }))),
     h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "primary" }, "Save"), h("button", { type: "button", onclick: closeModal }, "Cancel"), err));
@@ -2090,7 +2085,7 @@ function searchView() {
     },
   },
     h("div", { class: "grid" },
-      field("Any text (call #, case #, address, narrative…)", "q", "", { cls: "wide" }),
+      field("Any text", "q", "", { cls: "wide" }),
       field("Address / place", "address", ""), field("Person name", "name", ""), field("Plate", "plate", ""), field("Unit", "unit", ""),
       field("Call type", "call_type", "", { groups: callTypeGroups(true) }),
       field("Status", "status", "", { options: ["PENDING", "ACTIVE", "CLOSED"] }),
@@ -2131,12 +2126,8 @@ function caseNotesBlock(c, d) {
   } else if (po && closed) {
     status = h("div", { class: "row" }, h("span", { class: "error" }, `In ${mine ? "your" : po.name + "'s"} work queue: case notes not complete.`),
       mine || can("report.approve") ? h("button", { class: "small primary no-print", onclick: () =>
-        ask("Mark the case notes complete? The call leaves the work queue. You can still add notes later.", { okLabel: "Mark complete" })
+        ask("Mark case notes complete?", { okLabel: "Mark complete" })
           .then((ok) => ok && act(() => api("POST", `/api/calls/${c.id}/casework`, { done: true }), "Case notes complete")) }, "Mark case notes complete") : null);
-  } else if (po) {
-    status = h("div", { class: "muted" }, `When this call is closed it goes to ${mine ? "your" : po.name + "'s"} work queue for case notes.`);
-  } else {
-    status = h("div", { class: "muted" }, "Writing a report or field note on this call assigns it to you.");
   }
   const notes = d.case_notes || [];
   const noteEl = (n) => {
@@ -2150,8 +2141,7 @@ function caseNotesBlock(c, d) {
       ta.value = n.text;
       const ed = h("div", {}, ta, h("div", { class: "row", style: "margin-top:4px" },
         h("button", { class: "small primary", onclick: () => act(() => api("PUT", `/api/case-notes/${n.id}`, { text: ta.value }), "Case note updated") }, "Save"),
-        h("button", { class: "small", onclick: () => ed.replaceWith(body) }, "Cancel"),
-        h("span", { class: "muted" }, "The earlier version is kept in the note's history.")));
+        h("button", { class: "small", onclick: () => ed.replaceWith(body) }, "Cancel")));
       body.replaceWith(ed);
       ta.focus();
     } }, "Edit") : null;
@@ -2166,15 +2156,14 @@ function caseNotesBlock(c, d) {
   const list = notes.length ? h("div", { class: "case-notes" }, notes.map(noteEl)) : h("div", { class: "muted" }, "No case notes yet.");
   let form = null;
   if (can("view")) {
-    const ta = h("textarea", { rows: 4, maxlength: 20000, placeholder: "Field note: what you did, who you spoke to, follow-up… (Ctrl+Enter to save)" });
+    const ta = h("textarea", { rows: 4, maxlength: 20000, placeholder: "Field note…" });
     const save = () => {
       if (!ta.value.trim()) return;
       act(() => api("POST", `/api/calls/${c.id}/case-notes`, { text: ta.value }), "Field note saved");
     };
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); save(); } });
     form = h("div", { class: "no-print", style: "margin-top:6px" }, ta,
-      h("div", { class: "row", style: "margin-top:4px" }, h("button", { class: "primary", onclick: save }, "Add field note"),
-        h("span", { class: "muted" }, "You can edit only your own notes; earlier versions are kept.")));
+      h("div", { class: "row", style: "margin-top:4px" }, h("button", { class: "primary", onclick: save }, "Add field note")));
   }
   return h("div", {}, h("h3", {}, "Assigned to & field notes"), poRow, status, list, form);
 }
@@ -2217,8 +2206,6 @@ function queueView() {
   load();
   return h("div", { class: "view" },
     h("div", { class: "row" }, h("h2", { style: "margin:0" }, "Work queue"), info),
-    h("p", { class: "muted" }, "Closed calls assigned to you stay here until you write your notes and click " +
-      "“Mark case notes complete” on the call. Use “Assign to me” on a call, or write a report or field note on an unassigned call, to take it."),
     h("div", { class: "row", style: "margin:8px 0" }, offSel, showSel),
     h("table", {}, thead, tbody));
 }
@@ -2243,7 +2230,7 @@ function inactiveView() {
     h("option", { value: "" }, "All call types"),
     S.ref.call_types.map((t) => h("option", { value: t.code, selected: st.type === t.code }, `${t.code} — ${t.description}`)));
   let timer = null;
-  const text = h("input", { type: "search", placeholder: "Filter: call #, address, name, narrative…", value: st.q, style: "width:260px",
+  const text = h("input", { type: "search", placeholder: "Filter…", value: st.q, style: "width:260px",
     oninput: (e) => { st.q = e.target.value; clearTimeout(timer); timer = setTimeout(load, 400); } });
   const row = (c) => h("tr", { class: "click", onclick: () => openCall(c.id) },
     h("td", { class: "mono" }, c.call_number),
@@ -2315,7 +2302,7 @@ async function adminUsers() {
   const f = h("form", {
     onsubmit: async (e) => {
       e.preventDefault();
-      try { await api("POST", "/api/admin/users", formData(f)); toast("User created. Give them the temporary password; they must change it at first sign-in."); rerenderAdmin(); }
+      try { await api("POST", "/api/admin/users", formData(f)); toast("User created."); rerenderAdmin(); }
       catch (ex) { err.textContent = ex.message; }
     },
   }, h("h3", {}, "Add user"), h("div", { class: "grid" },
@@ -2477,7 +2464,7 @@ function importView() {
             p.vehicles.length ? h("tr", {}, h("td", { class: "muted" }, "Vehicles"), h("td", {}, p.vehicles.map((x) => [x.plate, x.state, x.desc].filter(Boolean).join(" ")).join("; "))) : null,
             p.arrests.length ? h("tr", {}, h("td", { class: "muted" }, "Arrests"), h("td", {}, p.arrests.map((x) => `${x.name}${x.offense ? ` — ${x.offense}` : ""}`).join("; "))) : null,
             h("tr", {}, h("td", { class: "muted" }, "Closed"), h("td", {}, `${t(p.closed_at)} — ${p.disposition}`)),
-            h("tr", {}, h("td", { class: "muted" }, "Notes"), h("td", {}, `${p.notes} timeline entr${p.notes === 1 ? "y" : "ies"}; all ${p.fields} form boxes are kept word-for-word in the call narrative`)))),
+            h("tr", {}, h("td", { class: "muted" }, "Notes"), h("td", {}, `${p.notes} timeline entr${p.notes === 1 ? "y" : "ies"}, ${p.fields} form fields`)))),
           h("div", { class: "error" }, p.warnings.map((w) => h("div", {}, "⚠ " + w))));
       } catch (e) {
         card.replaceChildren(h("strong", {}, file.name), " ", h("span", { class: "error" }, e.message));
@@ -2497,10 +2484,6 @@ function importView() {
   loadHistory();
   return h("div", { class: "view" },
     h("h2", {}, "Import interim call sheets"),
-    h("p", { class: "muted" }, "Choose the filled-in PDF call sheets used while Valcour was down (MPD Call Sheet, Traffic Stop, Fire, EMS). " +
-      "Each one is checked first and shown below; nothing is saved until you click Import. Each sheet becomes a closed call with its " +
-      "times, units, people, vehicles and arrests, and a copy of every box on the form goes into the call's narrative. " +
-      "The same file can't be imported twice."),
     h("div", { class: "row" }, input, importAll),
     list,
     h("h3", {}, "Already imported"), hist);
@@ -2522,8 +2505,7 @@ function exportView() {
   const arch = h("div", { class: "sub" }, h("span", { class: "muted" }, "Loading archive status…"));
   api("GET", "/api/archive/status").then((st) => {
     if (!st.enabled) {
-      arch.replaceChildren(h("strong", {}, "Call archive folder: not configured."),
-        h("div", { class: "muted" }, "Set [archive] dir in config.ini (for example I:\\CAD\\Calls) to keep a copy of every call on a network drive."));
+      arch.replaceChildren(h("strong", {}, "Call archive folder: not configured."));
       return;
     }
     arch.replaceChildren(
@@ -2537,7 +2519,7 @@ function exportView() {
   api("GET", "/api/alerts/status").then((st) => {
     if (!st.enabled) {
       pager.replaceChildren(h("strong", {}, "Active911 paging: off."),
-        h("div", { class: "muted" }, st.config_problem ? `Configuration problem: ${st.config_problem}` : "Set up in config.ini [active911] (IT)."));
+        h("div", { class: "muted" }, st.config_problem ? `Configuration problem: ${st.config_problem}` : ""));
       return;
     }
     pager.replaceChildren(h("div", {}, h("strong", {}, "Active911 paging: on "), `for ${st.disciplines.map((d) => DISC_LABEL[d]).join(", ")}.`),
@@ -2554,8 +2536,7 @@ function exportView() {
         if (!dayInput.value) return;
         window.location.href = "/api/export/daily-pdf?date=" + encodeURIComponent(dayInput.value);
         toast("Downloading the daily call log…");
-      } }, "Download PDF")),
-    h("div", { class: "muted" }, "Lists every call received that day with units, on-scene and closed times, and dispositions."));
+      } }, "Download PDF")));
   const nf = h("form", { onsubmit: (e) => {
     e.preventDefault();
     if (DEMO) { toast("Downloads are turned off in the demo."); return; }
@@ -2564,13 +2545,9 @@ function exportView() {
   } }, h("div", { class: "row" }, field("Incidents from", "from", "", { type: "datetime-local" }), field("to", "to", "", { type: "datetime-local" }),
     h("button", { class: "primary", style: "align-self:flex-end" }, "Download NIBRS data")));
   const nibrsBox = can("nibrs") ? h("div", { class: "sub" }, h("h3", { style: "margin-top:0" }, "NIBRS crime data"),
-    h("div", { class: "muted" }, "Approved reports (Group A incidents) and Group B arrests, in FBI NIBRS codes, for the state's incident-based reporting program. Structured data for the state or a vendor to load — not a certified submission file."),
     nf) : null;
   return h("div", { class: "view" }, h("h2", {}, "Export data"), arch, pager, daily, nibrsBox,
-    h("p", {}, "Downloads every call, narrative entry, unit time, person, vehicle, unit status change, and the audit log as JSON and CSV — " +
-      "for import into Valcour when it returns or into a replacement system. Leave the dates blank to export everything."),
-    h("p", { class: "muted" }, "The export contains criminal justice information. Store it only on agency-controlled, encrypted media. The export itself is recorded in the audit log."),
-    f);
+    h("h3", {}, "Full export (all records)"), f);
 }
 
 // ---------------------------------------------------------------- account
@@ -2697,7 +2674,7 @@ async function recordModal(kind, id) {
       h("td", {}, kind === "places" ? (x.location_address || "") : label(x.role || "")), h("td", {}, x.disposition || x.status)))
       : h("tr", {}, h("td", { colspan: 5, class: "muted" }, "No calls linked yet."))));
   const toggle = can("rms.edit") ? h("button", { type: "button", class: r.active ? "danger" : "", onclick: () =>
-    ask(r.active ? "Mark this record inactive (for example, a duplicate)? It stays in history and can be reactivated." : "Reactivate this record?", { okLabel: r.active ? "Mark inactive" : "Reactivate" })
+    ask(r.active ? "Mark this record inactive?" : "Reactivate this record?", { okLabel: r.active ? "Mark inactive" : "Reactivate" })
       .then((ok) => ok && act(() => api("PUT", `/api/rms/${kind}/${id}`, { active: !r.active }), "Updated").then(() => recordModal(kind, id))) },
     r.active ? "Mark inactive" : "Reactivate") : null;
   const form = recordForm(kind, r, async (body) => {
@@ -2909,7 +2886,7 @@ async function reportModal(id) {
         : (o.weapons || "").split(",").filter(Boolean).map((w) => `${w} ${W[w] || ""}`).join("; ")),
       h("td", {}, o.statute || ""),
       h("td", {}, C.edit ? h("button", { class: "small danger", onclick: () => run(() => api("DELETE", `/api/report-offenses/${o.id}`), "Offense removed") }, "remove") : null)))
-      : h("tr", {}, h("td", { colspan: 6, class: "muted" }, "No offenses. (Reports without a crime, like found property or information, don't need one.)"))));
+      : h("tr", {}, h("td", { colspan: 6, class: "muted" }, "No offenses."))));
   const of = h("form", { onsubmit: (e) => { e.preventDefault(); const b = formData(of); b.weapons = [b.w1, b.w2, b.w3].filter(Boolean); delete b.w1; delete b.w2; delete b.w3;
     run(() => api("POST", `/api/reports/${id}/offenses`, b), "Offense added"); } },
     h("div", { class: "grid" },
@@ -2963,7 +2940,7 @@ async function reportModal(id) {
   const arrTbl = d.arrests.length ? h("table", {}, h("tbody", {}, d.arrests.map((a) => h("tr", { class: "click", onclick: () => arrestModal(a.id) },
     h("td", { class: "mono" }, a.arrest_number), h("td", {}, [a.last_name, a.first_name].filter(Boolean).join(", ")), h("td", { class: "mono" }, fmtShort(a.arrested_at))))))
     : h("div", { class: "muted" }, "No arrests.");
-  const supText = h("textarea", { rows: 3, maxlength: 50000, placeholder: "Supplement: follow-up information (saved permanently, can't be edited)", "aria-label": "Supplement" });
+  const supText = h("textarea", { rows: 3, maxlength: 50000, placeholder: "Supplement…", "aria-label": "Supplement" });
   const supps = h("div", {}, d.supplements.map((x) => h("div", { class: "sub" }, h("div", { class: "muted" }, `${fmt(x.at)} — ${x.username}`), h("div", { class: "pre" }, x.text))),
     C.supplement ? h("div", { style: "margin-top:6px" }, supText, h("button", { style: "margin-top:4px", onclick: () => supText.value.trim() && run(() => api("POST", `/api/reports/${id}/supplements`, { text: supText.value }), "Supplement added") }, "Add supplement")) : null);
   openModal(h("div", {},
@@ -3077,7 +3054,7 @@ function newPropertyModal(opts) {
       } catch (ex) { err.textContent = ex.message; }
     },
   }, h("div", { class: "grid" }, propertyFields(null), field("Storage location", "storage_location", "", { max: 120 }), field("Collected from", "collected_from", "", { max: 150 })),
-    h("label", { class: "check", style: "margin-top:8px" }, inCustody, "In police custody (start the chain of custody). Untick for items only reported, like a stolen bike."),
+    h("label", { class: "check", style: "margin-top:8px" }, inCustody, "In police custody"),
     h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "primary" }, "Log item"), h("button", { type: "button", onclick: closeModal }, "Cancel"), err));
   openModal(h("div", {}, h("h2", {}, "Add property / evidence"), f), true);
 }
