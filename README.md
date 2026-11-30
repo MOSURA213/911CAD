@@ -118,7 +118,7 @@ tests/        end-to-end API tests
 
 ## Demo / training page
 
-Try it online: **https://mosurabeats.github.io/911CAD/** (fictional data, runs in your browser, saves nothing).
+Try it online: **https://mosura213.github.io/911CAD/** (fictional data, runs in your browser, saves nothing).
 It is published from the `gh-pages` branch; to update it, rebuild `index.html` there with the command below plus `--standalone`.
 
 `python demo/build_demo.py cad-demo.html` builds a single self-contained page with the real screens running against an in-browser stand-in server, a fictional agency and sample calls. Nothing is saved or sent anywhere. Use it to train dispatchers before go-live. Demo accounts: `dispatch`, `officer`, `sergeant`, `records`, `admin`, all with password `demo`; any 6 digits work as the two-factor code.

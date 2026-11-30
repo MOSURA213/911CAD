@@ -40,7 +40,7 @@ cellb = ParagraphStyle("cellb", parent=cell, fontName="Sans-Bold")
 bullet = ParagraphStyle("bullet", parent=body, leftIndent=16, bulletIndent=4, spaceAfter=3)
 check = ParagraphStyle("check", parent=body, leftIndent=20, bulletIndent=2, spaceAfter=4, bulletFontName="Sans")
 
-DEMO_URL = "https://mosurabeats.github.io/911CAD/"
+DEMO_URL = "https://mosura213.github.io/911CAD/"
 COVER_LINE = "Start here  ·  a plain-language guide for the department"
 HEADER_TITLE = "Start here"
 

@@ -6,7 +6,7 @@ IT installs and runs the server. The administrator sets up and manages the
 CAD itself, entirely from a web browser. Nothing here requires installing
 anything.
 
-TRY IT FIRST: open https://mosurabeats.github.io/911CAD/ in a browser, or
+TRY IT FIRST: open https://mosura213.github.io/911CAD/ in a browser, or
 double-click CapitalCAD-Demo.html (works with no internet). It is a practice copy with
 a made-up agency and sample calls. Nothing is saved and nothing is sent
 anywhere. Sign in as dispatch, officer, sergeant, records or admin; the
