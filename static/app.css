@@ -176,3 +176,4 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .case-note { border-left: 3px solid var(--accent); padding: 4px 8px; background: var(--panel2); border-radius: 4px; }
 .pre { white-space: pre-wrap; word-break: break-word; }
 .note-history { margin-top: 6px; padding-left: 8px; border-left: 2px dashed var(--line); display: flex; flex-direction: column; gap: 4px; }
+canvas.qr { display: block; margin: 6px 0 10px; border-radius: 4px; image-rendering: pixelated; }

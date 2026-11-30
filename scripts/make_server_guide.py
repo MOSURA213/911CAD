@@ -101,8 +101,8 @@ def build(out):
 
     s += step(5, "Sign in on the server")
     s.append(P("Sign in with the username and password you just chose. CapitalCAD then asks you to set up "
-               "<b>two-factor sign-in</b>: install Microsoft Authenticator or Google Authenticator on your phone, add an "
-               "account using the key shown, and type the 6-digit code."))
+               "<b>two-factor sign-in</b>: install Microsoft Authenticator or Google Authenticator on your phone, tap "
+               "<b>+</b> to add an account, <b>scan the QR code</b> on the screen, and type the 6-digit code."))
 
     s += step(6, "Set up each dispatch computer (5 minutes each)")
     s.append(P("<b>Only if you chose 2 (made your own certificate)</b>, each computer needs to trust it once:", body))

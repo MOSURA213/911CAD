@@ -214,6 +214,15 @@ function renderSetup() {
   app.replaceChildren(h("div", { class: "login" }, parts));
 }
 
+function qrCanvas(rows) {
+  const n = rows.length, quiet = 4, px = Math.max(3, Math.floor(220 / (n + 2 * quiet)));
+  const cv = h("canvas", { class: "qr", width: (n + 2 * quiet) * px, height: (n + 2 * quiet) * px, role: "img", "aria-label": "Two-factor setup QR code" });
+  const g = cv.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = "#000";
+  rows.forEach((row, y) => { for (let x = 0; x < n; x++) if (row[x] === "1") g.fillRect((x + quiet) * px, (y + quiet) * px, px, px); });
+  return cv;
+}
 function mfaSetupBlock(done) {
   const box = h("div", {});
   const start = h("button", {
@@ -228,8 +237,10 @@ function mfaSetupBlock(done) {
             catch (ex) { err.textContent = ex.message; }
           },
         },
-          h("p", {}, "Authenticator key:"),
-          h("div", { class: "code" }, r.secret.replace(/(.{4})/g, "$1 ").trim()),
+          r.qr ? h("p", {}, "Scan with your authenticator app:") : h("p", {}, "Authenticator key:"),
+          r.qr ? qrCanvas(r.qr) : null,
+          r.qr ? h("details", {}, h("summary", { class: "muted" }, "Can't scan? Enter key"), h("div", { class: "code" }, r.secret.replace(/(.{4})/g, "$1 ").trim())) :
+            h("div", { class: "code" }, r.secret.replace(/(.{4})/g, "$1 ").trim()),
           h("p", {}, "6-digit code:"),
           h("input", { name: "code", inputmode: "numeric", maxlength: 6, required: true, autocomplete: "one-time-code" }),
           h("button", { class: "primary", style: "margin-top:8px" }, "Verify and enable"), err);

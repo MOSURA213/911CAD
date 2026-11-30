@@ -10,7 +10,7 @@ Legend: **App** = built into the software · **Agency** = your agency or IT must
 | Requirement | Who | How |
 |---|---|---|
 | Unique individual accounts | App | Every action is tied to a named user. Shared accounts are prohibited by policy (Agency). |
-| Multi-factor authentication | App | TOTP authenticator (RFC 6238), **on by default** (`require_mfa = true`). Enrollment is forced before any data is shown, and code replay is rejected. The server logs a warning if MFA is ever turned off. |
+| Multi-factor authentication | App | TOTP authenticator (RFC 6238), enrolled by scanning a QR code drawn on the server (the secret never goes to an outside service), **on by default** (`require_mfa = true`). Enrollment is forced before any data is shown, and code replay is rejected. The server logs a warning if MFA is ever turned off. |
 | Password strength | App | Minimum length (configurable, default 12). Complexity is required unless it's a 20+ character passphrase. The username can't be used. Common and predictable passwords are rejected (season or year, "Police", the town name, "Password1!"...). Set the minimum length your CSO specifies. |
 | Password storage | App | PBKDF2-SHA256, 600,000 iterations, random salt. Passwords are never stored or logged in plain text. |
 | Temporary passwords | App | Must be changed at first sign-in. Resetting a password ends that user's sessions. |

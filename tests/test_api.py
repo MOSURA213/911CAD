@@ -227,6 +227,8 @@ class CadTest(unittest.TestCase):
     def test_mfa(self):
         cl = self.make_user("mfauser", "dispatcher")
         setup = cl.call("POST", "/api/me/mfa/begin")
+        self.assertIn(setup["secret"], setup["uri"])
+        self.assertTrue(len(setup["qr"]) >= 21 and all(len(r) == len(setup["qr"]) for r in setup["qr"]))
         cl.call("POST", "/api/me/mfa/confirm", {"code": "000000"}, expect=400)
         cl.call("POST", "/api/me/mfa/confirm", {"code": auth.totp_now(setup["secret"])})
         c2 = Client(self.base)

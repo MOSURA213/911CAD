@@ -25,8 +25,10 @@ BEFORE IT INSTALLS - GIVE IT TWO THINGS
 DAY ONE (about an hour)
 -----------------------
 1. SIGN IN at the address IT gives you (e.g. https://cad.mpd.local:8443).
-   Set up two-factor with an authenticator app on your phone
-   (Microsoft Authenticator, Google Authenticator, Authy...).
+   Set up two-factor: install Microsoft Authenticator or Google
+   Authenticator on your phone, tap + (add account), scan the QR code
+   CapitalCAD shows, and type the 6-digit code. Every user does the same
+   at their first sign-in. Lost or new phone: Admin > Users > reset MFA.
 
 2. ADD UNITS - Admin tab > Units: one per call sign. Pick the type:
      Police: patrol, supervisor, K9...      Fire: engine, ladder, tanker,

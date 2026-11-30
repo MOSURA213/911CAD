@@ -320,8 +320,10 @@ def mfa_begin(req):
     secret = auth.new_totp_secret()
     with req.app.db.tx() as c:
         c.execute("UPDATE users SET totp_pending=? WHERE id=?", (secret, req.user["id"]))
-    issuer = "CapitalCAD"
-    return {"secret": secret, "uri": auth.totp_uri(secret, req.user["username"], issuer)}
+    from . import qr
+    uri = auth.totp_uri(secret, req.user["username"], "CapitalCAD")
+    # The QR code is drawn here on the server, so the secret never goes to an outside QR service.
+    return {"secret": secret, "uri": uri, "qr": qr.rows(uri)}
 
 
 def mfa_confirm(req):
